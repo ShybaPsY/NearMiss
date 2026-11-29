@@ -65,9 +65,11 @@ dotnet test                                  # Docker must be running for the in
 | `NearMiss.Domain.Tests`      | 76    | Every rule of the incident workflow, on plain objects |
 | `NearMiss.Application.Tests` | 85    | Use cases with in-memory fakes and a fake clock: permissions, nothing saved when a rule fails, details and allowed steps, search, paging, CSV export |
 | `NearMiss.Specs`             | 17    | Gherkin scenarios (Reqnroll) describing reporting, investigating and closing in business terms |
-| `NearMiss.IntegrationTests`  | 55    | EF Core against PostgreSQL 18 in Docker (Testcontainers), and the whole web app through `WebApplicationFactory`, driven like a browser: pages parsed with AngleSharp, forms submitted with their antiforgery tokens |
+| `NearMiss.IntegrationTests`  | 68    | EF Core against PostgreSQL 18 in Docker (Testcontainers), and the whole web app through `WebApplicationFactory`, driven like a browser: pages parsed with AngleSharp, forms submitted with their antiforgery tokens. Includes the security checks listed below |
 
-Line coverage is 97.8% overall and 100% for `NearMiss.Domain` and `NearMiss.Application`. CI fails if either of those two drops below 95%.
+Line coverage is 98% overall and 100% for `NearMiss.Domain` and `NearMiss.Application`. CI fails if either of those two drops below 95%.
+
+CI also fails on formatting differences (`dotnet format`), on any package with a known vulnerability, and on any non-ASCII character in the source (`build/check-ascii.sh`), then builds the container image and smoke-tests it.
 
 The history shows the test-first workflow: each feature has a commit with failing tests against stubs, followed by the commit that makes them pass.
 
@@ -100,8 +102,30 @@ Some decisions and why:
 - **Optimistic concurrency.** PostgreSQL's `xmin` is the row version, and every change touches the incident row. History entries and actions are numbered per incident with unique indexes, so when two people save the same incident at once the second save fails instead of overwriting the first. The user is asked to reload.
 - **Time is injected.** Everything uses `TimeProvider`; tests use `FakeTimeProvider` to make deadlines pass. Times are stored in UTC and shown in the configured site time zone.
 - **One role per person.** A role column issued as a claim at sign-in, instead of Identity's role tables. The security stamp is checked on every request, so a deactivation or role change takes effect at once.
-- **Security.** Authentication is required everywhere by default, antiforgery tokens are checked on every POST, return URLs must be local, accounts lock after five wrong passwords, CSV cells that a spreadsheet would run as formulas are defused, and `%`/`_` in search text are escaped.
 - **Validation in two places.** Data annotations give quick form feedback. The domain is the authority: when a rule fails, the page is shown again with the message next to the form and the typed text kept.
+
+## Security
+
+Each item below has a test that would fail without it.
+
+| Threat | Protection |
+|--------|------------|
+| Pages without signing in | A fallback authorization policy requires a signed-in user on every endpoint; only sign-in, error pages, static files and `/health` are public |
+| Doing more than the role allows | Policies on the controllers and checks in the application services; the pages only offer steps the user may take |
+| Seeing other people's incidents | Reporters get a 404, not a 403, for incidents they may not see |
+| Cross-site request forgery | Antiforgery token checked on every POST; `SameSite=Lax`, `HttpOnly` cookies |
+| Cross-site scripting | Razor encodes all output; a Content Security Policy allows only the site's own scripts and styles, no inline script |
+| Clickjacking | `frame-ancestors 'none'` and `X-Frame-Options: DENY` |
+| SQL injection | All queries go through EF Core with parameters; `%` and `_` typed in the search are escaped |
+| CSV (formula) injection | Exported cells starting with `= + - @`, tab or CR are prefixed with `'` |
+| Over-posting | Forms bind to small form models; id, status, reporter and root cause cannot be set from a report |
+| Open redirect | Only local return URLs are followed after sign-in |
+| Password guessing | Lockout after 5 wrong passwords per account, and 10 sign-in attempts per minute per client address (429) |
+| Account discovery | The same "Wrong email or password." message for unknown, wrong and deactivated accounts unless the password is right |
+| Stale sessions | The security stamp is checked on every request; deactivating someone or changing their role ends their sessions |
+| Lost updates | Optimistic concurrency (see above) |
+
+Behind a reverse proxy that terminates TLS, set `ReverseProxy__Enabled=true` so the app sees the client's address and scheme; cookies are then HTTPS-only. Leave it off when clients can reach the app directly, or they could fake those headers.
 
 ## Configuration
 
@@ -115,8 +139,10 @@ Environment variables (or `appsettings.json`):
 | `Demo__Password`                | `NearMiss-demo-2026` | Password of the demo people |
 | `Admin__Email`, `Admin__Password`, `Admin__Name` | (none) | Create this admin when the database has no accounts |
 | `Site__TimeZone`                | `America/Chicago`  | IANA time zone used to show and enter times |
+| `RateLimiting__SignInPerMinute` | `10`               | Sign-in attempts per client address per minute |
+| `ReverseProxy__Enabled`         | `false`            | Trust `X-Forwarded-For` and `X-Forwarded-Proto` (only behind a proxy) |
 
-Migrations are created with the local tool: `dotnet tool restore`, then `dotnet ef migrations add <Name> -p src/NearMiss.Infrastructure -s src/NearMiss.Infrastructure -o Persistence/Migrations`.
+Migrations are created with the local tool: `dotnet tool restore`, then `dotnet ef migrations add <Name> -p src/NearMiss.Infrastructure -s src/NearMiss.Infrastructure -o Persistence/Migrations`. The tool writes a byte order mark at the start of the new files; remove it, or `build/check-ascii.sh` will point it out.
 
 ## Next steps
 
