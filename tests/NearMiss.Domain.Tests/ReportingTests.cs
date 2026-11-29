@@ -102,6 +102,17 @@ public class ReportingTests
     }
 
     [Fact]
+    public void The_time_of_the_incident_is_kept_in_utc()
+    {
+        var local = new DateTimeOffset(2026, 3, 9, 22, 15, 0, TimeSpan.FromHours(-3));
+
+        var incident = Incident.Report(An.Incident().OccurredAt(local).Report, People.Reporter, Now);
+
+        Assert.Equal(TimeSpan.Zero, incident.OccurredAt.Offset);
+        Assert.Equal(local, incident.OccurredAt);
+    }
+
+    [Fact]
     public void An_incident_can_be_reported_the_moment_it_happens()
     {
         var incident = Incident.Report(An.Incident().OccurredAt(Now).Report, People.Reporter, Now);

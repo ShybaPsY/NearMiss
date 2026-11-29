@@ -88,7 +88,7 @@ public sealed class Incident
             Location = Text.Required(report.Location, "Location", Limits.Location),
             Type = report.Type,
             Severity = report.Severity,
-            OccurredAt = report.OccurredAt,
+            OccurredAt = report.OccurredAt.ToUniversalTime(),
             ReportedAt = now,
             ReportedById = reporter.Id,
             ReportedByName = reporter.Name,
