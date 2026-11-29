@@ -42,11 +42,12 @@ public class CorrectiveActionTests
     }
 
     [Fact]
-    public void Each_action_gets_its_own_id()
+    public void Each_action_gets_its_own_id_and_number()
     {
         var incident = An.Incident().UnderInvestigation().WithAction().WithAction().Build();
 
         Assert.NotEqual(incident.Actions[0].Id, incident.Actions[1].Id);
+        Assert.Equal([1, 2], incident.Actions.Select(a => a.Number));
     }
 
     [Fact]

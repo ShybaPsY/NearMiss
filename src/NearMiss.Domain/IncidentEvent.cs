@@ -7,9 +7,10 @@ public sealed class IncidentEvent
     {
     }
 
-    internal IncidentEvent(IncidentEventKind kind, Actor by, DateTimeOffset at, string? detail)
+    internal IncidentEvent(int sequence, IncidentEventKind kind, Actor by, DateTimeOffset at, string? detail)
     {
         Id = Guid.CreateVersion7(at);
+        Sequence = sequence;
         Kind = kind;
         ActorId = by.Id;
         ActorName = by.Name;
@@ -18,6 +19,9 @@ public sealed class IncidentEvent
     }
 
     public Guid Id { get; private set; }
+
+    /// <summary>1 for the first entry of an incident, 2 for the next, and so on.</summary>
+    public int Sequence { get; private set; }
 
     public IncidentEventKind Kind { get; private set; }
 

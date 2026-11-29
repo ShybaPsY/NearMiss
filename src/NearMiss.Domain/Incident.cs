@@ -142,7 +142,7 @@ public sealed class Incident
             throw new DomainException("The due date cannot be in the past.");
         }
 
-        var action = new CorrectiveAction(description, assignee, dueDate, now);
+        var action = new CorrectiveAction(_actions.Count + 1, description, assignee, dueDate, now);
         _actions.Add(action);
         Record(IncidentEventKind.ActionAdded, by, now, action.Description);
         return action;
@@ -220,7 +220,7 @@ public sealed class Incident
 
     private void Record(IncidentEventKind kind, Actor by, DateTimeOffset now, string? detail = null)
     {
-        _history.Add(new IncidentEvent(kind, by, now, detail));
+        _history.Add(new IncidentEvent(_history.Count + 1, kind, by, now, detail));
         UpdatedAt = now;
     }
 }

@@ -7,9 +7,10 @@ public sealed class CorrectiveAction
     {
     }
 
-    internal CorrectiveAction(string description, Actor assignee, DateOnly dueDate, DateTimeOffset now)
+    internal CorrectiveAction(int number, string description, Actor assignee, DateOnly dueDate, DateTimeOffset now)
     {
         Id = Guid.CreateVersion7(now);
+        Number = number;
         Description = Text.Required(description, "Action", Limits.ActionDescription);
         AssigneeId = assignee.Id;
         AssigneeName = assignee.Name;
@@ -21,6 +22,9 @@ public sealed class CorrectiveAction
     public Guid Id { get; private set; }
 
     public int IncidentId { get; private set; }
+
+    /// <summary>1 for the first action of an incident, 2 for the next, and so on.</summary>
+    public int Number { get; private set; }
 
     public string Description { get; private set; } = string.Empty;
 

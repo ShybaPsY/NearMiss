@@ -118,4 +118,12 @@ public class InvestigationTests
 
         Assert.False(incident.IsInvestigationOverdue(Now.AddDays(30)));
     }
+
+    [Fact]
+    public void History_entries_are_numbered_in_the_order_they_happened()
+    {
+        var incident = An.Incident().UnderInvestigation().WithRootCause().Build();
+
+        Assert.Equal([1, 2, 3], incident.History.Select(e => e.Sequence));
+    }
 }
