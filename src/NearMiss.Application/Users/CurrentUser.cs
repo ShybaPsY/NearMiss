@@ -6,7 +6,7 @@ namespace NearMiss.Application.Users;
 public sealed record CurrentUser(string Id, string Name, Role Role)
 {
     /// <summary>Supervisors and admins run investigations; reporters only report and do their actions.</summary>
-    public bool IsManager => throw new NotImplementedException();
+    public bool IsManager => Role is Role.Supervisor or Role.Admin;
 
-    public Actor AsActor() => throw new NotImplementedException();
+    public Actor AsActor() => new(Id, Name);
 }

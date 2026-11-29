@@ -40,5 +40,27 @@ public sealed record IncidentSearch
     public int PageSize { get; init; } = DefaultPageSize;
 
     /// <summary>Brings values typed into the address bar back into a sensible range.</summary>
-    public IncidentSearch Normalize() => throw new NotImplementedException();
+    public IncidentSearch Normalize()
+    {
+        var text = Text?.Trim();
+        if (string.IsNullOrEmpty(text))
+        {
+            text = null;
+        }
+        else if (text.Length > MaxTextLength)
+        {
+            text = text[..MaxTextLength];
+        }
+
+        var (from, to) = From > To ? (To, From) : (From, To);
+
+        return this with
+        {
+            Text = text,
+            From = from,
+            To = to,
+            Page = Math.Max(1, Page),
+            PageSize = PageSize < 1 ? DefaultPageSize : Math.Min(PageSize, MaxPageSize),
+        };
+    }
 }
