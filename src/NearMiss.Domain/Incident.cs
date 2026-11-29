@@ -48,16 +48,81 @@ public sealed class Incident
     public IReadOnlyList<IncidentEvent> History => _history.AsReadOnly();
 
     /// <summary>How long the investigation may take before it counts as overdue.</summary>
-    public static TimeSpan InvestigationWindowFor(Severity severity) => throw new NotImplementedException();
+    public static TimeSpan InvestigationWindowFor(Severity severity) => severity switch
+    {
+        Severity.Critical => TimeSpan.FromDays(1),
+        Severity.High => TimeSpan.FromDays(3),
+        Severity.Medium => TimeSpan.FromDays(7),
+        Severity.Low => TimeSpan.FromDays(14),
+        _ => throw new ArgumentOutOfRangeException(nameof(severity), severity, "Unknown severity."),
+    };
 
-    public static Incident Report(IncidentReport report, Actor reporter, DateTimeOffset now) =>
-        throw new NotImplementedException();
+    public static Incident Report(IncidentReport report, Actor reporter, DateTimeOffset now)
+    {
+        if (!Enum.IsDefined(report.Type))
+        {
+            throw new DomainException("Unknown incident type.");
+        }
 
-    public bool IsInvestigationOverdue(DateTimeOffset now) => throw new NotImplementedException();
+        if (!Enum.IsDefined(report.Severity))
+        {
+            throw new DomainException("Unknown severity.");
+        }
 
-    public void StartInvestigation(Actor investigator, Actor by, DateTimeOffset now) =>
-        throw new NotImplementedException();
+        if (report.OccurredAt > now)
+        {
+            throw new DomainException("The incident cannot have happened in the future.");
+        }
 
-    public void RecordRootCause(string rootCause, Actor by, DateTimeOffset now) =>
-        throw new NotImplementedException();
+        var incident = new Incident
+        {
+            Title = Text.Required(report.Title, "Title", Limits.Title),
+            Description = Text.Required(report.Description, "Description", Limits.Description),
+            Location = Text.Required(report.Location, "Location", Limits.Location),
+            Type = report.Type,
+            Severity = report.Severity,
+            OccurredAt = report.OccurredAt,
+            ReportedAt = now,
+            ReportedById = reporter.Id,
+            ReportedByName = reporter.Name,
+            Status = IncidentStatus.Reported,
+            InvestigationDueAt = now + InvestigationWindowFor(report.Severity),
+        };
+        incident.Record(IncidentEventKind.Reported, reporter, now);
+        return incident;
+    }
+
+    /// <summary>The investigation is late while there is no root cause after the deadline.</summary>
+    public bool IsInvestigationOverdue(DateTimeOffset now) =>
+        Status != IncidentStatus.Closed && RootCause is null && now > InvestigationDueAt;
+
+    public void StartInvestigation(Actor investigator, Actor by, DateTimeOffset now)
+    {
+        if (Status != IncidentStatus.Reported)
+        {
+            throw new DomainException("Only a newly reported incident can be put under investigation.");
+        }
+
+        Status = IncidentStatus.UnderInvestigation;
+        InvestigatorId = investigator.Id;
+        InvestigatorName = investigator.Name;
+        Record(IncidentEventKind.InvestigationStarted, by, now, investigator.Name);
+    }
+
+    public void RecordRootCause(string rootCause, Actor by, DateTimeOffset now)
+    {
+        if (Status != IncidentStatus.UnderInvestigation)
+        {
+            throw new DomainException("The root cause can only be recorded while the incident is under investigation.");
+        }
+
+        RootCause = Text.Required(rootCause, "Root cause", Limits.RootCause);
+        Record(IncidentEventKind.RootCauseRecorded, by, now, RootCause);
+    }
+
+    private void Record(IncidentEventKind kind, Actor by, DateTimeOffset now, string? detail = null)
+    {
+        _history.Add(new IncidentEvent(kind, by, now, detail));
+        UpdatedAt = now;
+    }
 }

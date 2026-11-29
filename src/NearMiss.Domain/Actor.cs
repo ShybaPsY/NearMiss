@@ -8,7 +8,13 @@ public sealed record Actor
 {
     public Actor(string id, string name)
     {
-        throw new NotImplementedException();
+        if (string.IsNullOrWhiteSpace(id))
+        {
+            throw new DomainException("A user id is required.");
+        }
+
+        Id = id;
+        Name = Text.Required(name, "Name", Limits.PersonName);
     }
 
     public string Id { get; }

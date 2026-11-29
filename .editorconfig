@@ -32,7 +32,14 @@ csharp_style_prefer_primary_constructors = true:suggestion
 dotnet_style_readonly_field = true:warning
 dotnet_style_prefer_collection_expression = when_types_loosely_match:suggestion
 
-# Naming: private fields are _camelCase
+# Naming: private fields are _camelCase; private constants and static readonly fields are PascalCase
+dotnet_naming_rule.private_static_readonly.symbols = private_static_readonly
+dotnet_naming_rule.private_static_readonly.style = pascal
+dotnet_naming_rule.private_static_readonly.severity = warning
+dotnet_naming_symbols.private_static_readonly.applicable_kinds = field
+dotnet_naming_symbols.private_static_readonly.applicable_accessibilities = private
+dotnet_naming_symbols.private_static_readonly.required_modifiers = static, readonly
+
 dotnet_naming_rule.private_fields.symbols = private_fields
 dotnet_naming_rule.private_fields.style = underscore_camel
 dotnet_naming_rule.private_fields.severity = warning
