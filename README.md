@@ -6,6 +6,8 @@ Workplace safety incident tracking: people report incidents and near misses, sup
 
 Built with ASP.NET Core MVC on .NET 10, Entity Framework Core and PostgreSQL, test-first: the domain and application layers have 100% line coverage, the business rules are also written as Gherkin scenarios, and integration tests run the real app against a real PostgreSQL.
 
+**Live demo: https://nearmiss-demo.fly.dev**. Sign in with one of the shared sample accounts, or create a private test space for your own data. The sign-in page explains how the demo works; nothing there is a real company's data.
+
 ![Incident page](docs/screenshots/incident.png)
 
 ## What it does
@@ -54,7 +56,37 @@ docker compose up -d db                      # PostgreSQL on localhost:5433
 dotnet run --project src/NearMiss.Web        # http://localhost:5156
 ```
 
-In Development the app applies the migrations and creates five demo people and ten incidents in every state, some of them overdue. The demo password is `NearMiss-demo-2026`.
+In Development the app runs in demo mode (below): it applies the migrations and builds the shared sample space with five people and ten incidents in every state, some of them overdue. The demo password is `NearMiss-demo-2026`.
+
+## Demo mode
+
+`Demo__Enabled=true` turns the app into the public demo:
+
+- **Shared sample space.** Five one-click accounts (one per role) and ten sample incidents. Everyone who visits shares them, so they cannot be renamed, demoted or deactivated, and the whole space returns to the sample data at every start and every 6 hours.
+- **Private test spaces.** Anyone can sign up and get their own space, where they are the admin and can add people. It can start empty or with a copy of the sample incidents and four colleagues nobody can sign in as. It is deleted with everything in it 30 days later. Sign-up closes when there are too many spaces, to keep the database small.
+- **Terms.** Shown before sign-up (the time of acceptance is stored) and the first time a browser uses a sample account (a cookie remembers it): the sample space is public, test spaces are private but temporary, there are no backups, and no confidential or personal data should be entered.
+- **Honesty.** A banner on every page says which kind of space you are in, and search engines are asked not to index the site.
+
+A real installation (demo off) has none of this: no sign-up, no shared accounts, one workspace.
+
+## Deploying to Fly.io
+
+The demo runs as two Fly apps in `gru`: the web app (`fly.toml`) and its own PostgreSQL on a 1 GB volume (`deploy/fly/database/fly.toml`). The database has no public address; the web app reaches it through Flycast on Fly's private network. Both stop when idle and start on the next request, so an unused demo costs almost nothing.
+
+```bash
+fly apps create nearmiss-demo-db
+fly volumes create pgdata --app nearmiss-demo-db --region gru --size 1
+fly secrets set --app nearmiss-demo-db --stage POSTGRES_PASSWORD=<password>
+fly deploy --config deploy/fly/database/fly.toml --ha=false --no-public-ips
+fly ips allocate-v6 --private --app nearmiss-demo-db
+
+fly apps create nearmiss-demo
+fly secrets set --app nearmiss-demo --stage \
+  "ConnectionStrings__NearMiss=Host=nearmiss-demo-db.flycast;Database=nearmiss;Username=nearmiss;Password=<password>;Timeout=30"
+fly deploy --ha=false
+```
+
+The long connection timeout covers the database starting up after a quiet period.
 
 ## Tests
 
@@ -67,7 +99,7 @@ dotnet test                                  # Docker must be running for the in
 | `NearMiss.Domain.Tests`      | 76    | Every rule of the incident workflow, on plain objects |
 | `NearMiss.Application.Tests` | 85    | Use cases with in-memory fakes and a fake clock: permissions, nothing saved when a rule fails, details and allowed steps, search, paging, CSV export |
 | `NearMiss.Specs`             | 17    | Gherkin scenarios (Reqnroll) describing reporting, investigating and closing in business terms |
-| `NearMiss.IntegrationTests`  | 68    | EF Core against PostgreSQL 18 in Docker (Testcontainers), and the whole web app through `WebApplicationFactory`, driven like a browser: pages parsed with AngleSharp, forms submitted with their antiforgery tokens. Includes the security checks listed below |
+| `NearMiss.IntegrationTests`  | 86    | EF Core against PostgreSQL 18 in Docker (Testcontainers), and the whole web app through `WebApplicationFactory`, driven like a browser: pages parsed with AngleSharp, forms submitted with their antiforgery tokens. Includes the security checks listed below |
 
 Line coverage is 98% overall and 100% for `NearMiss.Domain` and `NearMiss.Application`. CI fails if either of those two drops below 95%.
 
@@ -103,6 +135,7 @@ Some decisions and why:
 - **Commands and queries are separate.** Changes go through `IncidentService`: load the aggregate, check the permission, apply the rule, save once. Lists and the dashboard are read-only queries projected straight to view models in SQL, with no tracking.
 - **Optimistic concurrency.** PostgreSQL's `xmin` is the row version, and every change touches the incident row. History entries and actions are numbered per incident with unique indexes, so when two people save the same incident at once the second save fails instead of overwriting the first. The user is asked to reload.
 - **Time is injected.** Everything uses `TimeProvider`; tests use `FakeTimeProvider` to make deadlines pass. Times are stored in UTC and shown in the configured site time zone.
+- **Workspaces (multi-tenancy).** People and incidents belong to a workspace. EF Core global query filters limit every query to the signed-in person's workspace, and new rows are stamped with it on save; with no workspace, queries return nothing and saves are refused. The domain and application layers do not know about workspaces: it is a column only the database layer sees. Deleting a workspace removes everything in it through cascading foreign keys.
 - **One role per person.** A role column issued as a claim at sign-in, instead of Identity's role tables. The security stamp is checked on every request, so a deactivation or role change takes effect at once.
 - **Validation in two places.** Data annotations give quick form feedback. The domain is the authority: when a rule fails, the page is shown again with the message next to the form and the typed text kept.
 
@@ -126,6 +159,7 @@ Each item below has a test that would fail without it.
 | Account discovery | The same "Wrong email or password." message for unknown, wrong and deactivated accounts unless the password is right |
 | Stale sessions | The security stamp is checked on every request; deactivating someone or changing their role ends their sessions |
 | Lost updates | Optimistic concurrency (see above) |
+| Seeing another workspace | Global query filters on every incident query, workspace checks on people; tested with two workspaces side by side |
 
 Behind a reverse proxy that terminates TLS, set `ReverseProxy__Enabled=true` so the app sees the client's address and scheme; cookies are then HTTPS-only. Leave it off when clients can reach the app directly, or they could fake those headers.
 
@@ -137,8 +171,11 @@ Environment variables (or `appsettings.json`):
 |---------------------------------|--------------------|---------|
 | `ConnectionStrings__NearMiss`   | (required)         | PostgreSQL connection string |
 | `Database__MigrateOnStartup`    | `false`            | Apply pending migrations at startup |
-| `Demo__Enabled`                 | `false`            | Seed demo people and incidents on an empty database, and offer one-click demo sign-in |
-| `Demo__Password`                | `NearMiss-demo-2026` | Password of the demo people |
+| `Demo__Enabled`                 | `false`            | Public demo mode (see above) |
+| `Demo__Password`                | `NearMiss-demo-2026` | Password of the sample people |
+| `Demo__ResetEvery`              | `06:00:00`         | How often the sample space returns to its sample data |
+| `Demo__PrivateSpaceDays`        | `30`               | Lifetime of a private test space |
+| `Demo__MaxPrivateSpaces`        | `200`              | Sign-up closes at this many live test spaces |
 | `Admin__Email`, `Admin__Password`, `Admin__Name` | (none) | Create this admin when the database has no accounts |
 | `Site__TimeZone`                | `America/Chicago`  | IANA time zone used to show and enter times |
 | `RateLimiting__SignInPerMinute` | `10`               | Sign-in attempts per client address per minute |
@@ -151,4 +188,5 @@ Migrations are created with the local tool: `dotnet tool restore`, then `dotnet 
 - Email notifications for new assignments and overdue actions (a background job with an outbox).
 - Photo attachments on reports and on completed actions.
 - A JSON API next to the pages, for a mobile reporting app.
-- Several sites, each with its own supervisors.
+- Number incidents per workspace. Ids are shared by all workspaces today, so the number in an address hints at how many incidents exist overall.
+- Several sites inside a workspace, each with its own supervisors.

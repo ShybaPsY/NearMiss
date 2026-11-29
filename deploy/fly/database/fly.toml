@@ -1,0 +1,32 @@
+# PostgreSQL for the demo, on a Fly volume. It has no public address: the web app reaches it
+# through Flycast (nearmiss-demo-db.flycast:5432) on Fly's private network, and Fly's proxy
+# starts the machine on the first connection and stops it again when nobody is connected.
+app = "nearmiss-demo-db"
+primary_region = "gru"
+kill_signal = "SIGINT"
+kill_timeout = 30
+
+[build]
+  image = "postgres:18-alpine"
+
+[env]
+  POSTGRES_DB = "nearmiss"
+  POSTGRES_USER = "nearmiss"
+
+[[mounts]]
+  source = "pgdata"
+  destination = "/var/lib/postgresql"
+
+[[services]]
+  internal_port = 5432
+  protocol = "tcp"
+  auto_stop_machines = "stop"
+  auto_start_machines = true
+  min_machines_running = 0
+
+  [[services.ports]]
+    port = 5432
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "256mb"

@@ -1,0 +1,30 @@
+# The public demo at https://nearmiss-demo.fly.dev (see "Deploying to Fly.io" in the README).
+app = "nearmiss-demo"
+primary_region = "gru"
+
+[build]
+  dockerfile = "Dockerfile"
+
+[env]
+  Database__MigrateOnStartup = "true"
+  Demo__Enabled = "true"
+  # Fly's proxy terminates TLS and is the only way in, so its forwarded headers can be trusted.
+  ReverseProxy__Enabled = "true"
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  auto_stop_machines = "stop"
+  auto_start_machines = true
+  min_machines_running = 0
+
+  [[http_service.checks]]
+    grace_period = "60s"
+    interval = "60s"
+    method = "GET"
+    path = "/health"
+    timeout = "10s"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "512mb"
