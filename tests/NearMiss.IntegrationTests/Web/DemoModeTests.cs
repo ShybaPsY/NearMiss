@@ -101,7 +101,7 @@ public sealed class DemoModeTests(WebFixture web) : IAsyncLifetime
         Assert.Equal(10, (await browser.GetAsync("/incidents")).Document.QuerySelectorAll("#incidents tbody tr").Length);
         Assert.Equal(5, (await browser.GetAsync("/admin/users")).Document.QuerySelectorAll("#users tbody tr").Length);
         await using var db = web.Database.CreateContext();
-        Assert.Equal(TestClock.Now, (await db.Users.SingleAsync(u => u.Email == "nina@example.com")).TermsAcceptedAt);
+        Assert.Equal(web.Time.GetUtcNow(), (await db.Users.SingleAsync(u => u.Email == "nina@example.com")).TermsAcceptedAt);
     }
 
     [Fact]

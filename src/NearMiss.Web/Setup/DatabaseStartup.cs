@@ -20,7 +20,9 @@ public static class DatabaseStartup
         await services.GetRequiredService<AccountSeeder>().SeedInitialAdminAsync();
         if (services.GetRequiredService<IOptions<DemoOptions>>().Value.Enabled)
         {
-            await services.GetRequiredService<DemoSeeder>().SeedAsync(CancellationToken.None);
+            var seeder = services.GetRequiredService<DemoSeeder>();
+            await seeder.ResetSampleAsync(CancellationToken.None);
+            await seeder.DeleteExpiredSpacesAsync(services.GetRequiredService<TimeProvider>().GetUtcNow(), CancellationToken.None);
         }
     }
 }

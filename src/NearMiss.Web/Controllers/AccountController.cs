@@ -15,11 +15,17 @@ namespace NearMiss.Web.Controllers;
 public sealed class AccountController(
     AppSignInManager signIn,
     UserManager<AppUser> users,
+    TestSpaces spaces,
+    SiteTime site,
     IOptions<DemoOptions> demo) : Controller
 {
     private readonly AppSignInManager _signIn = signIn;
     private readonly UserManager<AppUser> _users = users;
+    private readonly TestSpaces _spaces = spaces;
+    private readonly SiteTime _site = site;
     private readonly DemoOptions _demo = demo.Value;
+
+    private bool DemoTermsAccepted => Request.Cookies.ContainsKey(DemoOptions.TermsCookie);
 
     [HttpGet("login")]
     public IActionResult Login(string? returnUrl) => LoginView(new LoginForm { ReturnUrl = returnUrl });
@@ -51,10 +57,13 @@ public sealed class AccountController(
         return LoginView(form, StatusCodes.Status422UnprocessableEntity);
     }
 
-    /// <summary>One-click sign-in for the demo people; exists only while the demo is switched on.</summary>
+    /// <summary>
+    /// One-click sign-in for the shared sample people; exists only in the demo. The first time,
+    /// the browser must accept the demo terms, and a cookie remembers that it did.
+    /// </summary>
     [HttpPost("demo")]
     [EnableRateLimiting(RateLimits.SignIn)]
-    public async Task<IActionResult> Demo(string email)
+    public async Task<IActionResult> Demo(string email, bool accept)
     {
         if (!_demo.Enabled || AccountSeeder.DemoPeople.All(p => p.Email != email)
             || await _users.FindByEmailAsync(email) is not { } user || !await _signIn.CanSignInAsync(user))
@@ -62,8 +71,62 @@ public sealed class AccountController(
             return NotFound();
         }
 
+        if (!accept && !DemoTermsAccepted)
+        {
+            TempData[Flash.Error] = "Read the demo terms and tick the box before using a sample account.";
+            return RedirectToAction(nameof(Login));
+        }
+
+        if (accept)
+        {
+            Response.Cookies.Append(DemoOptions.TermsCookie, "accepted", new CookieOptions
+            {
+                HttpOnly = true,
+                IsEssential = true,
+                SameSite = SameSiteMode.Lax,
+                Secure = Request.IsHttps,
+                MaxAge = TimeSpan.FromDays(365),
+            });
+        }
+
         await _signIn.SignInAsync(user, isPersistent: false);
         return LocalRedirect("/");
+    }
+
+    [HttpGet("register")]
+    public IActionResult Register() => _demo.Enabled ? View(new RegisterForm()) : NotFound();
+
+    /// <summary>Creates a private test space whose owner is the person signing up (demo only).</summary>
+    [HttpPost("register")]
+    [EnableRateLimiting(RateLimits.SignIn)]
+    public async Task<IActionResult> Register(RegisterForm form, CancellationToken cancellationToken)
+    {
+        if (!_demo.Enabled)
+        {
+            return NotFound();
+        }
+
+        if (ModelState.IsValid)
+        {
+            var result = await _spaces.CreateAsync(form, cancellationToken);
+            if (result.Owner is { } owner)
+            {
+                await _signIn.SignInAsync(owner, isPersistent: false);
+                var ends = _site.FormatDay(result.EndsAt!.Value);
+                TempData[Flash.Success] = $"Your test space is ready. Only the people you add can see it, until {ends}.";
+                return LocalRedirect("/");
+            }
+
+            foreach (var error in result.Errors)
+            {
+                ModelState.AddModelError(string.Empty, error);
+            }
+        }
+
+        form.Password = null;
+        var view = View(form);
+        view.StatusCode = StatusCodes.Status422UnprocessableEntity;
+        return view;
     }
 
     [HttpPost("logout")]
@@ -75,7 +138,7 @@ public sealed class AccountController(
 
     private ViewResult LoginView(LoginForm form, int status = StatusCodes.Status200OK)
     {
-        var view = View(nameof(Login), new LoginPage(form, _demo.Enabled ? AccountSeeder.DemoPeople : []));
+        var view = View(nameof(Login), new LoginPage(form, _demo.Enabled ? AccountSeeder.DemoPeople : [], !DemoTermsAccepted));
         view.StatusCode = status;
         return view;
     }

@@ -27,21 +27,29 @@
     {
         <div class="auth-card demo">
             <h2>Try the demo</h2>
-            <p class="lead-muted">Sign in as one of the demo people. Each role sees and can do different things.</p>
-            <ul class="demo-people">
-                @foreach (var person in Model.DemoPeople)
+            <p class="lead-muted">Sign in as one of the shared sample people; each role sees and can do different things. Or keep your own data apart:</p>
+            <p><a class="btn btn-report btn-sm" href="/account/register">Create a private test space</a></p>
+            <form id="demo-form" method="post" asp-antiforgery="true" action="/account/demo" class="stack">
+                @if (Model.NeedsDemoTerms)
                 {
-                    <li>
-                        <form method="post" asp-antiforgery="true" action="/account/demo">
-                            <input type="hidden" name="email" value="@person.Email" />
-                            <button type="submit" class="demo-person">
+                    <partial name="_DemoTerms" />
+                    <div class="form-check">
+                        <input id="accept" name="accept" type="checkbox" value="true" class="form-check-input" required />
+                        <label for="accept" class="form-check-label">I have read this and I agree.</label>
+                    </div>
+                }
+                <ul class="demo-people">
+                    @foreach (var person in Model.DemoPeople)
+                    {
+                        <li>
+                            <button type="submit" name="email" value="@person.Email" class="demo-person">
                                 <span class="demo-name">@person.Name</span>
                                 <span class="role-tag">@person.Role</span>
                             </button>
-                        </form>
-                    </li>
-                }
-            </ul>
+                        </li>
+                    }
+                </ul>
+            </form>
         </div>
     }
 </div>

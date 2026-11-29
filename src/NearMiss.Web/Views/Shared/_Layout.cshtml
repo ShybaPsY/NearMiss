@@ -1,14 +1,24 @@
+@using Microsoft.Extensions.Options
+@inject IOptions<DemoOptions> DemoSettings
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    @if (DemoSettings.Value.Enabled)
+    {
+        <meta name="robots" content="noindex, nofollow" />
+    }
     <title>@(ViewData["Title"] is string title ? $"{title} - NearMiss" : "NearMiss")</title>
     <link rel="icon" href="~/favicon.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
 </head>
 <body>
+    @if (DemoSettings.Value.Enabled)
+    {
+        <partial name="_DemoBanner" />
+    }
     <header class="topbar">
         <nav class="container topbar-inner" aria-label="Main">
             <a class="brand" href="/">

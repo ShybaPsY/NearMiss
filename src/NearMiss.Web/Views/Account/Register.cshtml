@@ -1,0 +1,56 @@
+@model RegisterForm
+@{
+    ViewData["Title"] = "Create a test space";
+}
+<div class="narrow">
+    <h1>Create a private test space</h1>
+    <p class="lead-muted">Try NearMiss with your own data, away from the shared sample accounts. You will be the admin of your space and can add colleagues to it.</p>
+
+    <form id="register-form" method="post" asp-action="Register" class="stack">
+        <partial name="_DemoTerms" />
+        <div asp-validation-summary="ModelOnly" class="alert alert-danger"></div>
+
+        <div class="row g-3">
+            <div class="col-sm-6">
+                <label asp-for="DisplayName" class="form-label"></label>
+                <input asp-for="DisplayName" class="form-control" maxlength="@Limits.PersonName" autocomplete="name" />
+                <span asp-validation-for="DisplayName" class="invalid-feedback d-block"></span>
+            </div>
+            <div class="col-sm-6">
+                <label asp-for="SpaceName" class="form-label"></label>
+                <input asp-for="SpaceName" class="form-control" maxlength="100" />
+                <span asp-validation-for="SpaceName" class="invalid-feedback d-block"></span>
+            </div>
+            <div class="col-sm-6">
+                <label asp-for="Email" class="form-label"></label>
+                <input asp-for="Email" type="email" class="form-control" autocomplete="username" />
+                <span asp-validation-for="Email" class="invalid-feedback d-block"></span>
+            </div>
+            <div class="col-sm-6">
+                <label asp-for="Password" class="form-label"></label>
+                <input asp-for="Password" class="form-control" autocomplete="new-password" />
+                <div class="form-text">At least 10 characters.</div>
+                <span asp-validation-for="Password" class="invalid-feedback d-block"></span>
+            </div>
+        </div>
+
+        <div class="form-check">
+            <input asp-for="StartWithSamples" class="form-check-input" />
+            <label asp-for="StartWithSamples" class="form-check-label"></label>
+        </div>
+        <div class="form-check">
+            <input asp-for="AcceptTerms" class="form-check-input" required />
+            <label asp-for="AcceptTerms" class="form-check-label"></label>
+            <span asp-validation-for="AcceptTerms" class="invalid-feedback d-block"></span>
+        </div>
+
+        <div>
+            <button type="submit" class="btn btn-report">Create my test space</button>
+            <a href="/account/login" class="btn btn-link">Back to sign in</a>
+        </div>
+    </form>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

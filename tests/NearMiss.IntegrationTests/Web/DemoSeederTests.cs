@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using NearMiss.Application.Users;
 using NearMiss.Domain;
+using NearMiss.Infrastructure.Identity;
 using NearMiss.Infrastructure.Tenancy;
 using NearMiss.Web.Setup;
 
@@ -27,6 +28,31 @@ public sealed class DemoSeederTests(WebFixture web) : IAsyncLifetime
         Assert.Equal(3, statuses[IncidentStatus.Reported]);
         Assert.Equal(5, statuses[IncidentStatus.UnderInvestigation]);
         Assert.Equal(2, statuses[IncidentStatus.Closed]);
+    }
+
+    [Fact]
+    public async Task A_sample_address_used_outside_the_sample_space_is_taken_back()
+    {
+        await using (var db = web.Database.CreateContext())
+        {
+            db.Users.Add(new AppUser
+            {
+                UserName = "ada@nearmiss.demo",
+                NormalizedUserName = "ADA@NEARMISS.DEMO",
+                Email = "ada@nearmiss.demo",
+                NormalizedEmail = "ADA@NEARMISS.DEMO",
+                DisplayName = "Ada from before workspaces",
+                WorkspaceId = Workspace.DefaultId,
+            });
+            await db.SaveChangesAsync();
+        }
+
+        await SeedDemoAsync();
+
+        await using var check = web.Database.CreateContext();
+        var ada = await check.Users.SingleAsync(u => u.Email == "ada@nearmiss.demo");
+        Assert.Equal(Workspace.SampleId, ada.WorkspaceId);
+        Assert.Equal("Ada Admin", ada.DisplayName);
     }
 
     [Fact]

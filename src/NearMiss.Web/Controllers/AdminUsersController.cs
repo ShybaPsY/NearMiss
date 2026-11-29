@@ -2,22 +2,28 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using NearMiss.Application.Users;
 using NearMiss.Infrastructure.Identity;
 using NearMiss.Infrastructure.Tenancy;
 using NearMiss.Web.Models;
 using NearMiss.Web.Security;
+using NearMiss.Web.Setup;
 
 namespace NearMiss.Web.Controllers;
 
 [Authorize(Policy = Policies.Admin)]
 [Route("admin/users")]
-public sealed class AdminUsersController(UserManager<AppUser> users, WorkspaceScope workspace) : AppController
+public sealed class AdminUsersController(UserManager<AppUser> users, WorkspaceScope workspace, IOptions<DemoOptions> demo)
+    : AppController
 {
     private const string NotOnYourself = "You cannot deactivate or demote your own account.";
+    private const string SampleAccount =
+        "The sample accounts cannot be changed. Create a private test space to manage your own people.";
 
     private readonly UserManager<AppUser> _users = users;
     private readonly WorkspaceScope _workspace = workspace;
+    private readonly string[] _lockedEmails = demo.Value.Enabled ? [.. AccountSeeder.DemoPeople.Select(p => p.Email)] : [];
 
     /// <summary>Admins manage the people of their own workspace only.</summary>
     private Guid Workspace => _workspace.Current ?? throw new InvalidOperationException("The admin has no workspace.");
@@ -27,10 +33,13 @@ public sealed class AdminUsersController(UserManager<AppUser> users, WorkspaceSc
     {
         var me = Me.Id;
         var workspace = Workspace;
+        var locked = _lockedEmails;
         var rows = await _users.Users
             .Where(u => u.WorkspaceId == workspace)
             .OrderBy(u => u.DisplayName)
-            .Select(u => new UserRow(u.Id, u.DisplayName, u.Email ?? string.Empty, u.Role, u.IsActive, u.Id == me))
+            .Select(u => new UserRow(
+                u.Id, u.DisplayName, u.Email ?? string.Empty, u.Role, u.IsActive, u.Id == me,
+                u.WorkspaceId == Infrastructure.Tenancy.Workspace.SampleId && locked.Contains(u.Email!)))
             .ToListAsync(cancellationToken);
         return View(rows);
     }
@@ -98,6 +107,12 @@ public sealed class AdminUsersController(UserManager<AppUser> users, WorkspaceSc
         if (user is null || user.WorkspaceId != Workspace)
         {
             return NotFound();
+        }
+
+        if (user.WorkspaceId == Infrastructure.Tenancy.Workspace.SampleId && _lockedEmails.Contains(user.Email))
+        {
+            TempData[Flash.Error] = SampleAccount;
+            return RedirectToAction(nameof(Index));
         }
 
         change(user);

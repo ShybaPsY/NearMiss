@@ -25,4 +25,7 @@ public sealed class SiteTime(IOptions<SiteOptions> options, TimeProvider time)
         TimeZoneInfo.ConvertTime(value, Zone).ToString("MMM d, yyyy HH:mm", CultureInfo.InvariantCulture);
 
     public static string Format(DateOnly value) => value.ToString("MMM d, yyyy", CultureInfo.InvariantCulture);
+
+    /// <summary>Only the day, in the site's time zone.</summary>
+    public string FormatDay(DateTimeOffset value) => Format(DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(value, Zone).DateTime));
 }

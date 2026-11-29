@@ -1,0 +1,28 @@
+@using Microsoft.Extensions.Options
+@using NearMiss.Infrastructure.Tenancy
+@inject IOptions<DemoOptions> DemoSettings
+@{
+    var demo = DemoSettings.Value;
+    var hours = demo.ResetEvery.TotalHours == 1 ? "hour" : $"{demo.ResetEvery.TotalHours:0.#} hours";
+    var space = User.Identity?.IsAuthenticated == true ? User.Workspace() : null;
+}
+<div class="demo-banner" role="note">
+    <div class="container">
+        @if (space is { Kind: WorkspaceKind.Private })
+        {
+            <strong>Private test space "@space.Name".</strong>
+            <span>Only the people you add can see it. It is deleted with everything in it on @(space.ExpiresAt is { } ends ? Site.FormatDay(ends) : "its end date").</span>
+        }
+        else if (space is { Kind: WorkspaceKind.Sample })
+        {
+            <strong>Shared sample space.</strong>
+            <span>Every visitor can see and change what you do here, and it all returns to the sample data every @hours.</span>
+            <a href="/account/register">Create a private test space</a>
+        }
+        else
+        {
+            <strong>This is a demo of NearMiss with made-up data.</strong>
+            <span>Try the shared sample accounts, or create a private test space for your own data.</span>
+        }
+    </div>
+</div>

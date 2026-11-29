@@ -1,0 +1,16 @@
+@using Microsoft.Extensions.Options
+@inject IOptions<DemoOptions> DemoSettings
+@{
+    var demo = DemoSettings.Value;
+    var hours = demo.ResetEvery.TotalHours == 1 ? "hour" : $"{demo.ResetEvery.TotalHours:0.#} hours";
+}
+<section class="terms" id="demo-terms" aria-labelledby="terms-title">
+    <h2 id="terms-title">Before you continue</h2>
+    <ul>
+        <li>This is a demonstration of NearMiss, a portfolio project. It is not a service for real companies.</li>
+        <li>The one-click sample accounts are shared by everyone who visits. Anything added or changed there can be seen and changed by other visitors, and it all returns to the sample data every @hours.</li>
+        <li>If you create a test space, only you and the people you add to it can see it. It is deleted, with everything in it, @demo.PrivateSpaceDays days after you create it.</li>
+        <li>There are no backups and no guarantees. Do not enter confidential information or other people's personal data.</li>
+        <li>Your email is only used to sign in. It is not checked, shared or used to contact you.</li>
+    </ul>
+</section>

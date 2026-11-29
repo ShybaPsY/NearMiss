@@ -8,10 +8,25 @@ public sealed class DatabaseOptions
 
 public sealed class DemoOptions
 {
-    /// <summary>Creates demo people and incidents on an empty database and offers one-click sign-in.</summary>
+    /// <summary>Cookie that remembers a browser accepted the demo terms for the shared sample accounts.</summary>
+    public const string TermsCookie = "nearmiss.demo-terms";
+
+    /// <summary>
+    /// Turns the app into a public demo: a shared sample space with one-click accounts,
+    /// private test spaces anyone can create, a banner on every page and no search indexing.
+    /// </summary>
     public bool Enabled { get; set; }
 
     public string Password { get; set; } = "NearMiss-demo-2026";
+
+    /// <summary>How often the shared sample space returns to its sample data (it also does at every start).</summary>
+    public TimeSpan ResetEvery { get; set; } = TimeSpan.FromHours(6);
+
+    /// <summary>How long a private test space lives before it is deleted with everything in it.</summary>
+    public int PrivateSpaceDays { get; set; } = 30;
+
+    /// <summary>Sign-up closes at this many live test spaces, so the demo database stays small.</summary>
+    public int MaxPrivateSpaces { get; set; } = 200;
 }
 
 public sealed class InitialAdminOptions

@@ -27,7 +27,7 @@
                     <td>@user.Name @if (user.IsMe) { <span class="small text-muted">(you)</span> }</td>
                     <td class="small">@user.Email</td>
                     <td>
-                        @if (user.IsMe)
+                        @if (user.IsMe || user.Locked)
                         {
                             <span class="role-tag">@user.Role</span>
                         }
@@ -49,6 +49,10 @@
                         @if (user.IsMe)
                         {
                             <span class="small text-muted">Active</span>
+                        }
+                        else if (user.Locked)
+                        {
+                            <span class="small text-muted">Sample account</span>
                         }
                         else if (user.IsActive)
                         {

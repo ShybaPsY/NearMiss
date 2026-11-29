@@ -110,6 +110,11 @@ public static class ServiceSetup
         services.AddSingleton<SiteTime>();
         services.AddScoped<AccountSeeder>();
         services.AddScoped<DemoSeeder>();
+        services.AddScoped<TestSpaces>();
+        if (configuration.GetSection("Demo").Get<DemoOptions>()?.Enabled == true)
+        {
+            services.AddHostedService<DemoMaintenance>();
+        }
         return services;
     }
 }

@@ -26,6 +26,20 @@ if (app.Services.GetRequiredService<IOptions<ReverseProxyOptions>>().Value.Enabl
 
 app.UseSecurityHeaders();
 
+if (app.Services.GetRequiredService<IOptions<DemoOptions>>().Value.Enabled)
+{
+    // The public demo should not show up in search results.
+    app.Use((context, next) =>
+    {
+        context.Response.OnStarting(() =>
+        {
+            context.Response.Headers["X-Robots-Tag"] = "noindex, nofollow";
+            return Task.CompletedTask;
+        });
+        return next(context);
+    });
+}
+
 if (!app.Environment.IsDevelopment())
 {
     app.UseExceptionHandler("/error");

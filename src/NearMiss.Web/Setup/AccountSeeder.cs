@@ -37,7 +37,8 @@ public sealed class AccountSeeder(UserManager<AppUser> users, IOptions<InitialAd
         _logger.LogInformation("Created the initial admin account {Email}", _admin.Email);
     }
 
-    public async Task<IReadOnlyDictionary<Role, List<AppUser>>> SeedDemoPeopleAsync(string password)
+    /// <summary>The one-click people of the shared sample space.</summary>
+    public async Task<IReadOnlyList<AppUser>> CreateSamplePeopleAsync(string password)
     {
         var created = new List<AppUser>();
         foreach (var (email, name, role) in DemoPeople)
@@ -45,10 +46,14 @@ public sealed class AccountSeeder(UserManager<AppUser> users, IOptions<InitialAd
             created.Add(await CreateAsync(email, name, role, password, Workspace.SampleId));
         }
 
-        return created.GroupBy(u => u.Role).ToDictionary(g => g.Key, g => g.ToList());
+        return created;
     }
 
-    private async Task<AppUser> CreateAsync(string email, string name, Role role, string password, Guid workspace)
+    /// <summary>A colleague in a test space; it has no password, so nobody can sign in as it.</summary>
+    public Task<AppUser> CreateColleagueAsync(string email, string name, Role role, Guid workspace) =>
+        CreateAsync(email, name, role, null, workspace);
+
+    private async Task<AppUser> CreateAsync(string email, string name, Role role, string? password, Guid workspace)
     {
         var user = new AppUser
         {
@@ -59,7 +64,7 @@ public sealed class AccountSeeder(UserManager<AppUser> users, IOptions<InitialAd
             Role = role,
             WorkspaceId = workspace,
         };
-        var result = await _users.CreateAsync(user, password);
+        var result = password is null ? await _users.CreateAsync(user) : await _users.CreateAsync(user, password);
         if (!result.Succeeded)
         {
             throw new InvalidOperationException(

@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using NearMiss.Application.Incidents;
+using NearMiss.Application.Users;
 using NearMiss.Domain;
 using NearMiss.Infrastructure.Persistence;
 using NearMiss.Infrastructure.Tenancy;
@@ -8,8 +9,8 @@ using NearMiss.Infrastructure.Tenancy;
 namespace NearMiss.Web.Setup;
 
 /// <summary>
-/// Fills an empty database with five demo people and ten incidents in every state
-/// (some overdue), all created through the domain so they follow the same rules as real data.
+/// Demo data: five sample people and ten incidents in every state (some overdue), all created
+/// through the domain so they follow the same rules as real data.
 /// </summary>
 public sealed class DemoSeeder(
     AccountSeeder accounts,
@@ -29,47 +30,83 @@ public sealed class DemoSeeder(
     private readonly ILogger<DemoSeeder> _logger = logger;
 
     /// <summary>Deletes everything in the shared sample space and creates the sample people and incidents again.</summary>
-    public Task ResetSampleAsync(CancellationToken cancellationToken) => throw new NotImplementedException();
-
-    /// <summary>Deletes the private test spaces whose time is up, with their people and incidents.</summary>
-    public Task<int> DeleteExpiredSpacesAsync(DateTimeOffset now, CancellationToken cancellationToken) =>
-        throw new NotImplementedException();
-
-    public async Task SeedAsync(CancellationToken cancellationToken)
+    public async Task ResetSampleAsync(CancellationToken cancellationToken)
     {
-        if (await _db.Users.AnyAsync(u => u.WorkspaceId == Workspace.SampleId, cancellationToken))
-        {
-            return;
-        }
+        var now = _time.GetUtcNow();
+        await using var transaction = await _db.Database.BeginTransactionAsync(cancellationToken);
 
-        if (await _db.Workspaces.FindAsync([Workspace.SampleId], cancellationToken) is null)
+        // Incident rows take their actions and history with them (ON DELETE CASCADE).
+        await _db.Incidents.IgnoreQueryFilters()
+            .Where(i => EF.Property<Guid>(i, "WorkspaceId") == Workspace.SampleId)
+            .ExecuteDeleteAsync(cancellationToken);
+        // The sample addresses are reserved for the demo: an account using one elsewhere (for example
+        // from before workspaces existed) is removed too, or the sample people could not be created.
+        var reserved = AccountSeeder.DemoPeople.Select(p => p.Email.ToUpperInvariant()).ToList();
+        await _db.Users
+            .Where(u => u.WorkspaceId == Workspace.SampleId || reserved.Contains(u.NormalizedEmail!))
+            .ExecuteDeleteAsync(cancellationToken);
+        if (!await _db.Workspaces.AnyAsync(w => w.Id == Workspace.SampleId, cancellationToken))
         {
             _db.Workspaces.Add(new Workspace
             {
                 Id = Workspace.SampleId,
                 Name = "Shared sample space",
                 Kind = WorkspaceKind.Sample,
-                CreatedAt = _time.GetUtcNow(),
+                CreatedAt = now,
             });
             await _db.SaveChangesAsync(cancellationToken);
         }
 
-        using var sample = _workspace.Use(Workspace.SampleId);
-        var people = (await _accounts.SeedDemoPeopleAsync(_options.Password))
-            .SelectMany(g => g.Value)
+        var people = (await _accounts.CreateSamplePeopleAsync(_options.Password))
             .ToDictionary(u => u.DisplayName, u => new Actor(u.Id, u.DisplayName));
         var cast = new Cast(
             people["Ada Admin"], people["Sam Supervisor"], people["Sofia Supervisor"], people["Rita Reporter"], people["Walter Worker"]);
+        var count = await AddIncidentsAsync(Workspace.SampleId, cast, now, cancellationToken);
 
+        await transaction.CommitAsync(cancellationToken);
+        _logger.LogInformation("Reset the sample space: {People} people, {Incidents} incidents", people.Count, count);
+    }
+
+    /// <summary>
+    /// Copies the sample incidents into a new test space, with four colleagues nobody can sign in as,
+    /// so its owner has something to work with straight away.
+    /// </summary>
+    public async Task AddSampleIncidentsAsync(Guid workspaceId, Actor owner, CancellationToken cancellationToken)
+    {
+        var suffix = workspaceId.ToString("N")[^12..];
+        async Task<Actor> Colleague(string first, string name, Role role)
+        {
+            var user = await _accounts.CreateColleagueAsync($"{first}.{suffix}@sample.nearmiss.demo", name, role, workspaceId);
+            return new Actor(user.Id, user.DisplayName);
+        }
+
+        var cast = new Cast(
+            owner,
+            await Colleague("sam", "Sam Supervisor", Role.Supervisor),
+            await Colleague("sofia", "Sofia Supervisor", Role.Supervisor),
+            await Colleague("rita", "Rita Reporter", Role.Reporter),
+            await Colleague("walter", "Walter Worker", Role.Reporter));
+        await AddIncidentsAsync(workspaceId, cast, _time.GetUtcNow(), cancellationToken);
+    }
+
+    /// <summary>Deletes the private test spaces whose time is up, with their people and incidents.</summary>
+    public Task<int> DeleteExpiredSpacesAsync(DateTimeOffset now, CancellationToken cancellationToken) =>
+        _db.Workspaces
+            .Where(w => w.Kind == WorkspaceKind.Private && w.ExpiresAt <= now)
+            .ExecuteDeleteAsync(cancellationToken);
+
+    private async Task<int> AddIncidentsAsync(Guid workspaceId, Cast cast, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        using var inWorkspace = _workspace.Use(workspaceId);
         var count = 0;
-        foreach (var incident in Incidents(_time.GetUtcNow(), cast))
+        foreach (var incident in Incidents(now, cast))
         {
             _incidents.Add(incident);
             count++;
         }
 
         await _incidents.SaveChangesAsync(cancellationToken);
-        _logger.LogInformation("Created {People} demo people and {Incidents} demo incidents", people.Count, count);
+        return count;
     }
 
     private static IEnumerable<Incident> Incidents(DateTimeOffset now, Cast c)

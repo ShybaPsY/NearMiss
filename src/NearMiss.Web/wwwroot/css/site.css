@@ -147,6 +147,14 @@ a.tile:hover { border-color: #c4cad6; box-shadow: 0 1px 3px rgba(20, 33, 61, 0.0
 .timeline-closed::before { background: var(--ok) !important; }
 .timeline-reopened::before, .timeline-reported::before { background: var(--hazard) !important; }
 
+/* Demo */
+.demo-banner { background: #fef3c7; border-bottom: 1px solid #fcd34d; color: var(--hazard-ink); font-size: 0.88rem; padding: 0.45rem 0; }
+.demo-banner .container { display: flex; flex-wrap: wrap; gap: 0.35rem 0.6rem; align-items: baseline; }
+.demo-banner a { color: var(--hazard-ink); font-weight: 650; }
+.terms { background: #fff; border: 1px solid #fde68a; border-radius: 8px; padding: 0.9rem 1rem; font-size: 0.88rem; }
+.terms h2 { font-size: 0.95rem; margin-bottom: 0.5rem; }
+.terms ul { margin: 0; padding-left: 1.1rem; display: flex; flex-direction: column; gap: 0.35rem; }
+
 /* Sign-in */
 .auth { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 1.5rem; max-width: 860px; margin: 2rem auto; align-items: start; }
 .auth-card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 1.75rem; }
