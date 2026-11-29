@@ -32,4 +32,12 @@ public class ActorTests
 
         Assert.Equal("Name is required.", error.Message);
     }
+
+    [Fact]
+    public void A_missing_name_is_reported_like_an_empty_one()
+    {
+        var error = Assert.Throws<DomainException>(() => new Actor("user-1", null!));
+
+        Assert.Equal("Name is required.", error.Message);
+    }
 }

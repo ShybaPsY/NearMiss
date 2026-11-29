@@ -7,8 +7,16 @@ public sealed class CorrectiveAction
     {
     }
 
-    internal CorrectiveAction(string description, Actor assignee, DateOnly dueDate, DateTimeOffset now) =>
-        throw new NotImplementedException();
+    internal CorrectiveAction(string description, Actor assignee, DateOnly dueDate, DateTimeOffset now)
+    {
+        Id = Guid.CreateVersion7(now);
+        Description = Text.Required(description, "Action", Limits.ActionDescription);
+        AssigneeId = assignee.Id;
+        AssigneeName = assignee.Name;
+        DueDate = dueDate;
+        Status = ActionStatus.Open;
+        CreatedAt = now;
+    }
 
     public Guid Id { get; private set; }
 
@@ -32,5 +40,29 @@ public sealed class CorrectiveAction
 
     public string? CancellationReason { get; private set; }
 
-    public bool IsOverdue(DateOnly today) => throw new NotImplementedException();
+    public bool IsOverdue(DateOnly today) => Status == ActionStatus.Open && today > DueDate;
+
+    internal void Complete(string notes, DateTimeOffset now)
+    {
+        if (Status != ActionStatus.Open)
+        {
+            throw new DomainException("Only an open corrective action can be completed.");
+        }
+
+        CompletionNotes = Text.Required(
+            notes, "Completion notes", Limits.Notes, "Completion notes are required.");
+        CompletedAt = now;
+        Status = ActionStatus.Completed;
+    }
+
+    internal void Cancel(string reason)
+    {
+        if (Status != ActionStatus.Open)
+        {
+            throw new DomainException("Only an open corrective action can be cancelled.");
+        }
+
+        CancellationReason = Text.Required(reason, "Reason", Limits.Notes);
+        Status = ActionStatus.Cancelled;
+    }
 }

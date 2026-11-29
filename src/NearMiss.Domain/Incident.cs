@@ -6,6 +6,7 @@ namespace NearMiss.Domain;
 /// </summary>
 public sealed class Incident
 {
+    private readonly List<CorrectiveAction> _actions = [];
     private readonly List<IncidentEvent> _history = [];
 
     private Incident()
@@ -49,7 +50,7 @@ public sealed class Incident
     /// <summary>Changes on every update, so the database can detect two people editing at once.</summary>
     public DateTimeOffset UpdatedAt { get; private set; }
 
-    public IReadOnlyList<CorrectiveAction> Actions => throw new NotImplementedException();
+    public IReadOnlyList<CorrectiveAction> Actions => _actions.AsReadOnly();
 
     public IReadOnlyList<IncidentEvent> History => _history.AsReadOnly();
 
@@ -98,9 +99,11 @@ public sealed class Incident
         return incident;
     }
 
-    /// <summary>The investigation is late while there is no root cause after the deadline.</summary>
-    public bool IsInvestigationOverdue(DateTimeOffset now) =>
-        Status != IncidentStatus.Closed && RootCause is null && now > InvestigationDueAt;
+    /// <summary>
+    /// The investigation is late while there is no root cause after the deadline
+    /// (a closed incident always has one, so it is never overdue).
+    /// </summary>
+    public bool IsInvestigationOverdue(DateTimeOffset now) => RootCause is null && now > InvestigationDueAt;
 
     public void StartInvestigation(Actor investigator, Actor by, DateTimeOffset now)
     {
@@ -127,18 +130,93 @@ public sealed class Incident
     }
 
     public CorrectiveAction AddCorrectiveAction(
-        string description, Actor assignee, DateOnly dueDate, Actor by, DateTimeOffset now) =>
-        throw new NotImplementedException();
+        string description, Actor assignee, DateOnly dueDate, Actor by, DateTimeOffset now)
+    {
+        if (Status != IncidentStatus.UnderInvestigation)
+        {
+            throw new DomainException("Corrective actions can only be added while the incident is under investigation.");
+        }
 
-    public void CompleteAction(Guid actionId, string notes, Actor by, DateTimeOffset now) =>
-        throw new NotImplementedException();
+        if (dueDate < DateOnly.FromDateTime(now.UtcDateTime))
+        {
+            throw new DomainException("The due date cannot be in the past.");
+        }
 
-    public void CancelAction(Guid actionId, string reason, Actor by, DateTimeOffset now) =>
-        throw new NotImplementedException();
+        var action = new CorrectiveAction(description, assignee, dueDate, now);
+        _actions.Add(action);
+        Record(IncidentEventKind.ActionAdded, by, now, action.Description);
+        return action;
+    }
 
-    public void Close(string summary, Actor by, DateTimeOffset now) => throw new NotImplementedException();
+    public void CompleteAction(Guid actionId, string notes, Actor by, DateTimeOffset now)
+    {
+        var action = FindChangeableAction(actionId);
+        action.Complete(notes, now);
+        Record(IncidentEventKind.ActionCompleted, by, now, action.Description);
+    }
 
-    public void Reopen(string reason, Actor by, DateTimeOffset now) => throw new NotImplementedException();
+    public void CancelAction(Guid actionId, string reason, Actor by, DateTimeOffset now)
+    {
+        var action = FindChangeableAction(actionId);
+        action.Cancel(reason);
+        Record(IncidentEventKind.ActionCancelled, by, now, $"{action.Description}: {action.CancellationReason}");
+    }
+
+    public void Close(string summary, Actor by, DateTimeOffset now)
+    {
+        if (Status != IncidentStatus.UnderInvestigation)
+        {
+            throw new DomainException("Only an incident under investigation can be closed.");
+        }
+
+        if (RootCause is null)
+        {
+            throw new DomainException("Record the root cause before closing the incident.");
+        }
+
+        var open = _actions.Count(a => a.Status == ActionStatus.Open);
+        if (open > 0)
+        {
+            throw new DomainException(open == 1
+                ? "1 corrective action is still open."
+                : $"{open} corrective actions are still open.");
+        }
+
+        if (Severity >= Severity.High && !_actions.Any(a => a.Status == ActionStatus.Completed))
+        {
+            throw new DomainException("High and critical incidents need at least one completed corrective action.");
+        }
+
+        ClosingSummary = Text.Required(summary, "Closing summary", Limits.Summary);
+        ClosedAt = now;
+        Status = IncidentStatus.Closed;
+        Record(IncidentEventKind.Closed, by, now, ClosingSummary);
+    }
+
+    public void Reopen(string reason, Actor by, DateTimeOffset now)
+    {
+        if (Status != IncidentStatus.Closed)
+        {
+            throw new DomainException("Only a closed incident can be reopened.");
+        }
+
+        var why = Text.Required(reason, "Reason", Limits.Notes);
+        Status = IncidentStatus.UnderInvestigation;
+        ClosedAt = null;
+        ClosingSummary = null;
+        Record(IncidentEventKind.Reopened, by, now, why);
+    }
+
+    private CorrectiveAction FindChangeableAction(Guid actionId)
+    {
+        if (Status != IncidentStatus.UnderInvestigation)
+        {
+            throw new DomainException("Corrective actions can only be changed while the incident is under investigation.");
+        }
+
+        return _actions.Find(a => a.Id == actionId)
+            ?? throw new DomainException("Corrective action not found.");
+    }
 
     private void Record(IncidentEventKind kind, Actor by, DateTimeOffset now, string? detail = null)
     {
