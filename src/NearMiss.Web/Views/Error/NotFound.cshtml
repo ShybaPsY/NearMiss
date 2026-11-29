@@ -1,0 +1,9 @@
+@model string?
+@{
+    ViewData["Title"] = "Not found";
+}
+<div class="narrow error-page">
+    <h1>Not found</h1>
+    <p>@(Model ?? "The page was not found.")</p>
+    <p><a href="/">Back to the dashboard</a></p>
+</div>

@@ -1,0 +1,37 @@
+@model CreateUserForm
+@{
+    ViewData["Title"] = "Add a person";
+}
+<div class="narrow">
+    <h1>Add a person</h1>
+    <p class="lead-muted">Give them the first password in person; they sign in with their email.</p>
+    <form id="create-user-form" method="post" asp-antiforgery="true" action="/admin/users/new" class="stack">
+        <div asp-validation-summary="ModelOnly" class="alert alert-danger"></div>
+        <div>
+            <label asp-for="DisplayName" class="form-label"></label>
+            <input asp-for="DisplayName" class="form-control" maxlength="@Limits.PersonName" />
+            <span asp-validation-for="DisplayName" class="invalid-feedback d-block"></span>
+        </div>
+        <div>
+            <label asp-for="Email" class="form-label"></label>
+            <input asp-for="Email" type="email" class="form-control" />
+            <span asp-validation-for="Email" class="invalid-feedback d-block"></span>
+        </div>
+        <div>
+            <label asp-for="Role" class="form-label"></label>
+            <select asp-for="Role" asp-items="Labels.Roles()" class="form-select"></select>
+            <div class="form-text">Reporters report and do their actions. Supervisors run investigations. Admins also manage people.</div>
+            <span asp-validation-for="Role" class="invalid-feedback d-block"></span>
+        </div>
+        <div>
+            <label asp-for="Password" class="form-label"></label>
+            <input asp-for="Password" class="form-control" autocomplete="new-password" />
+            <div class="form-text">At least 10 characters.</div>
+            <span asp-validation-for="Password" class="invalid-feedback d-block"></span>
+        </div>
+        <div>
+            <button type="submit" class="btn btn-dark">Add person</button>
+            <a href="/admin/users" class="btn btn-link">Cancel</a>
+        </div>
+    </form>
+</div>

@@ -1,0 +1,98 @@
+@model IncidentListPage
+@{
+    ViewData["Title"] = "Incidents";
+    var search = Model.Search;
+    var results = Model.Results;
+}
+<div class="page-head">
+    <div>
+        <h1>Incidents</h1>
+        <p class="lead-muted">@results.TotalCount @(results.TotalCount == 1 ? "incident matches" : "incidents match") the filters.</p>
+    </div>
+    <a class="btn btn-outline-dark btn-sm" asp-action="Export" asp-all-route-data="SearchQuery.Of(search with { Page = 1 })">Export CSV</a>
+</div>
+
+<form id="filter-form" method="get" action="/incidents" class="filters">
+    <div class="filter-text">
+        <label for="Text" class="form-label">Search</label>
+        <input id="Text" name="Text" class="form-control" value="@search.Text" placeholder="Title or location" />
+    </div>
+    <div>
+        <label for="Status" class="form-label">Status</label>
+        <select id="Status" name="Status" class="form-select">
+            <option value="">Any</option>
+            @foreach (var status in Enum.GetValues<IncidentStatus>())
+            {
+                <option value="@status" selected="@(search.Status == status)">@Labels.Of(status)</option>
+            }
+        </select>
+    </div>
+    <div>
+        <label for="Severity" class="form-label">Severity</label>
+        <select id="Severity" name="Severity" class="form-select">
+            <option value="">Any</option>
+            @foreach (var severity in Enum.GetValues<Severity>().Reverse())
+            {
+                <option value="@severity" selected="@(search.Severity == severity)">@severity</option>
+            }
+        </select>
+    </div>
+    <div>
+        <label for="Type" class="form-label">Type</label>
+        <select id="Type" name="Type" class="form-select">
+            <option value="">Any</option>
+            @foreach (var type in Enum.GetValues<IncidentType>())
+            {
+                <option value="@type" selected="@(search.Type == type)">@Labels.Of(type)</option>
+            }
+        </select>
+    </div>
+    <div>
+        <label for="From" class="form-label">Happened from</label>
+        <input id="From" name="From" type="date" class="form-control" value="@search.From?.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)" />
+    </div>
+    <div>
+        <label for="To" class="form-label">to</label>
+        <input id="To" name="To" type="date" class="form-control" value="@search.To?.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)" />
+    </div>
+    <div>
+        <label for="Sort" class="form-label">Order</label>
+        <select id="Sort" name="Sort" class="form-select">
+            <option value="Newest" selected="@(search.Sort == IncidentSort.Newest)">Newest first</option>
+            <option value="Oldest" selected="@(search.Sort == IncidentSort.Oldest)">Oldest first</option>
+            <option value="Severity" selected="@(search.Sort == IncidentSort.Severity)">Most severe first</option>
+        </select>
+    </div>
+    <div class="filter-check">
+        <input id="OverdueOnly" name="OverdueOnly" type="checkbox" value="true" class="form-check-input" checked="@search.OverdueOnly" />
+        <label for="OverdueOnly" class="form-check-label">Only overdue investigations</label>
+    </div>
+    <div class="filter-buttons">
+        <button type="submit" class="btn btn-dark">Apply</button>
+        <a href="/incidents" class="btn btn-link">Clear</a>
+    </div>
+</form>
+
+@if (results.Items.Count == 0)
+{
+    <p class="empty">No incidents match these filters.</p>
+}
+else
+{
+    <partial name="_IncidentTable" model="results.Items" />
+}
+
+@if (results.TotalPages > 1)
+{
+    <nav aria-label="Pages" class="pager">
+        @if (results.HasPrevious)
+        {
+            <a asp-action="Index" asp-all-route-data="SearchQuery.Of(search, results.Page - 1)" rel="prev">Previous</a>
+        }
+        <span>Page @results.Page of @results.TotalPages</span>
+        @if (results.HasNext)
+        {
+            <a asp-action="Index" asp-all-route-data="SearchQuery.Of(search, results.Page + 1)" rel="next">Next</a>
+        }
+    </nav>
+}

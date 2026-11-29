@@ -1,0 +1,67 @@
+@model ReportForm
+@{
+    ViewData["Title"] = "Report an incident";
+}
+<div class="narrow">
+    <h1>Report an incident</h1>
+    <p class="lead-muted">Report anything that hurt someone, damaged something, or nearly did. Near misses matter most: they show the risk before anyone is hurt.</p>
+
+    <form id="report-form" method="post" asp-action="Create" class="stack">
+        <div asp-validation-summary="ModelOnly" class="alert alert-danger"></div>
+
+        <div>
+            <label asp-for="Title" class="form-label">What happened, in a few words</label>
+            <input asp-for="Title" class="form-control" maxlength="@Limits.Title" />
+            <span asp-validation-for="Title" class="invalid-feedback d-block"></span>
+        </div>
+
+        <div class="row g-3">
+            <div class="col-sm-6">
+                <label asp-for="Type" class="form-label">Kind of incident</label>
+                <select asp-for="Type" asp-items="Labels.Types()" class="form-select">
+                    <option value="">Choose...</option>
+                </select>
+                <span asp-validation-for="Type" class="invalid-feedback d-block"></span>
+            </div>
+            <div class="col-sm-6">
+                <label asp-for="Severity" class="form-label">How serious</label>
+                <select asp-for="Severity" asp-items="Labels.Severities()" class="form-select" aria-describedby="severity-help">
+                    <option value="">Choose...</option>
+                </select>
+                <span asp-validation-for="Severity" class="invalid-feedback d-block"></span>
+            </div>
+        </div>
+        <p id="severity-help" class="form-text">
+            Critical: could have killed or badly hurt someone (investigated within 1 day). High: could have caused a lost-time injury (3 days).
+            Medium: minor injury or damage (7 days). Low: little harm possible (14 days).
+        </p>
+
+        <div class="row g-3">
+            <div class="col-sm-7">
+                <label asp-for="Location" class="form-label">Where</label>
+                <input asp-for="Location" class="form-control" maxlength="@Limits.Location" placeholder="Building, area or machine" />
+                <span asp-validation-for="Location" class="invalid-feedback d-block"></span>
+            </div>
+            <div class="col-sm-5">
+                <label asp-for="OccurredAt" class="form-label">When</label>
+                <input asp-for="OccurredAt" type="datetime-local" asp-format="{0:yyyy-MM-ddTHH:mm}" class="form-control" />
+                <span asp-validation-for="OccurredAt" class="invalid-feedback d-block"></span>
+            </div>
+        </div>
+
+        <div>
+            <label asp-for="Description" class="form-label">Describe it</label>
+            <textarea asp-for="Description" class="form-control" rows="6" maxlength="@Limits.Description" placeholder="What was going on, what happened, who was involved, what was done right after."></textarea>
+            <span asp-validation-for="Description" class="invalid-feedback d-block"></span>
+        </div>
+
+        <div>
+            <button type="submit" class="btn btn-report">Send report</button>
+            <a href="/incidents" class="btn btn-link">Cancel</a>
+        </div>
+    </form>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

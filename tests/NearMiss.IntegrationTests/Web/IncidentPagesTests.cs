@@ -91,7 +91,7 @@ public sealed class IncidentPagesTests(WebFixture web) : IAsyncLifetime
         page = await supervisor.SubmitAsync(page, "#start-investigation-form", new() { ["Start.InvestigatorId"] = TestUsers.Sofia.Id });
         Assert.Equal("Under investigation", page.TextOf("#incident-status"));
 
-        page = await supervisor.SubmitAsync(page, "#root-cause-form", new() { ["RootCause.RootCause"] = "No mirror at the aisle end" });
+        page = await supervisor.SubmitAsync(page, "#root-cause-form", new() { ["RootCause.Text"] = "No mirror at the aisle end" });
         page = await supervisor.SubmitAsync(page, "#add-action-form", new()
         {
             ["AddAction.Description"] = "Install a convex mirror",

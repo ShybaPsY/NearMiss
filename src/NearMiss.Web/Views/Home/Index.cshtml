@@ -1,8 +1,61 @@
+@model Dashboard
 @{
-    ViewData["Title"] = "Home Page";
+    ViewData["Title"] = "Dashboard";
+    var me = User.ToCurrentUser();
 }
-
-<div class="text-center">
-    <h1 class="display-4">Welcome</h1>
-    <p>Learn about <a href="https://learn.microsoft.com/aspnet/core">building Web apps with ASP.NET Core</a>.</p>
+<div class="page-head">
+    <div>
+        <h1>Dashboard</h1>
+        <p class="lead-muted">@(me.IsManager ? "Open incidents across the site, and what is running late." : "The incidents you reported and the actions waiting for you.")</p>
+    </div>
 </div>
+
+<section aria-labelledby="open-title">
+    <h2 id="open-title" class="section-title">Open incidents by severity</h2>
+    <div class="tiles">
+        @foreach (var severity in new[] { Severity.Critical, Severity.High, Severity.Medium, Severity.Low })
+        {
+            <a class="tile tile-@severity.ToString().ToLowerInvariant()" href="/incidents?Severity=@severity">
+                <span class="tile-number" id="open-@severity.ToString().ToLowerInvariant()">@Model.OpenBySeverity[severity]</span>
+                <span class="tile-label">@severity</span>
+            </a>
+        }
+    </div>
+</section>
+
+<section aria-labelledby="attention-title">
+    <h2 id="attention-title" class="section-title">Needs attention</h2>
+    <div class="tiles">
+        <a class="tile tile-plain @(Model.OverdueInvestigations > 0 ? "tile-alert" : "")" href="/incidents?OverdueOnly=true">
+            <span class="tile-number" id="overdue-investigations">@Model.OverdueInvestigations</span>
+            <span class="tile-label">Investigations past their deadline</span>
+        </a>
+        <div class="tile tile-plain @(Model.OverdueActions > 0 ? "tile-alert" : "")">
+            <span class="tile-number" id="overdue-actions">@Model.OverdueActions</span>
+            <span class="tile-label">Corrective actions past due</span>
+        </div>
+        <a class="tile tile-plain" href="/actions">
+            <span class="tile-number" id="my-open-actions">@Model.MyOpenActions</span>
+            <span class="tile-label">Actions assigned to you</span>
+        </a>
+        <div class="tile tile-plain">
+            <span class="tile-number" id="reported-30-days">@Model.ReportedLast30Days</span>
+            <span class="tile-label">Reported in the last 30 days</span>
+        </div>
+    </div>
+</section>
+
+<section aria-labelledby="recent-title">
+    <div class="d-flex align-items-baseline justify-content-between">
+        <h2 id="recent-title" class="section-title">Latest reports</h2>
+        <a href="/incidents" class="small">All incidents</a>
+    </div>
+    @if (Model.Recent.Count == 0)
+    {
+        <p class="empty">Nothing reported yet. Seen something unsafe? <a href="/incidents/new">Report it</a>.</p>
+    }
+    else
+    {
+        <partial name="_IncidentTable" model="Model.Recent" />
+    }
+</section>

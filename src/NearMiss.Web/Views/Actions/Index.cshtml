@@ -1,0 +1,52 @@
+@model IReadOnlyList<AssignedAction>
+@{
+    ViewData["Title"] = "My actions";
+}
+<div class="page-head">
+    <div>
+        <h1>My actions</h1>
+        <p class="lead-muted">Corrective actions assigned to you, the most urgent first.</p>
+    </div>
+</div>
+
+<div id="my-actions">
+    @if (Model.Count == 0)
+    {
+        <p class="empty">You have no open corrective actions.</p>
+    }
+    else
+    {
+        <ol class="action-list">
+            @foreach (var action in Model)
+            {
+                <li class="action">
+                    <div class="action-main">
+                        <span class="action-number">@action.Number</span>
+                        <div>
+                            <div class="action-text">@action.Description</div>
+                            <div class="small text-muted">
+                                <a href="/incidents/@action.IncidentId">#@action.IncidentId @action.IncidentTitle</a>,
+                                due <span class="@(action.Overdue ? "text-overdue" : "")">@SiteTime.Format(action.DueDate)</span>
+                                @if (action.Overdue)
+                                {
+                                    <span class="flag-overdue">Overdue</span>
+                                }
+                            </div>
+                        </div>
+                    </div>
+                    <div class="action-forms">
+                        <details>
+                            <summary>Mark as done</summary>
+                            <form class="complete-action-form stack" method="post" asp-antiforgery="true" action="/incidents/@action.IncidentId/actions/@action.ActionId/complete">
+                                <input type="hidden" name="Complete.ReturnUrl" value="/actions" />
+                                <textarea name="Complete.Notes" class="form-control" rows="2" maxlength="@Limits.Notes" required
+                                          placeholder="What was done? Evidence helps."></textarea>
+                                <div><button type="submit" class="btn btn-dark btn-sm">Save as done</button></div>
+                            </form>
+                        </details>
+                    </div>
+                </li>
+            }
+        </ol>
+    }
+</div>

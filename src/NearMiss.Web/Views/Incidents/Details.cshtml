@@ -1,0 +1,254 @@
+@model IncidentPage
+@{
+    var incident = Model.Incident;
+    var can = incident.Can;
+    ViewData["Title"] = $"#{incident.Id} {incident.Title}";
+    var actionsPath = $"/incidents/{incident.Id}/actions";
+}
+<div class="incident-head">
+    <div class="eyebrow">Incident #@incident.Id (@Labels.Of(incident.Type))</div>
+    <h1>@incident.Title</h1>
+    <div class="badges">
+        <span id="incident-status" class="@Labels.BadgeClass(incident.Status)">@Labels.Of(incident.Status)</span>
+        <span class="@Labels.BadgeClass(incident.Severity)">@incident.Severity severity</span>
+        @if (incident.InvestigationOverdue)
+        {
+            <span class="flag-overdue">Investigation overdue</span>
+        }
+    </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-8 stack-lg">
+        <section class="panel" aria-labelledby="what-title">
+            <h2 id="what-title">What happened</h2>
+            <p class="prose">@incident.Description</p>
+            <dl class="facts">
+                <div><dt>Where</dt><dd>@incident.Location</dd></div>
+                <div><dt>When</dt><dd id="occurred-at">@Site.Format(incident.OccurredAt)</dd></div>
+                <div><dt>Reported</dt><dd>@Site.Format(incident.ReportedAt) by @incident.ReportedByName</dd></div>
+                <div>
+                    <dt>Investigation due</dt>
+                    <dd class="@(incident.InvestigationOverdue ? "text-overdue" : "")">@Site.Format(incident.InvestigationDueAt)</dd>
+                </div>
+                <div><dt>Investigator</dt><dd>@(incident.InvestigatorName ?? "Not assigned yet")</dd></div>
+                @if (incident.ClosedAt is { } closedAt)
+                {
+                    <div><dt>Closed</dt><dd>@Site.Format(closedAt)</dd></div>
+                }
+            </dl>
+        </section>
+
+        @if (can.StartInvestigation)
+        {
+            <section class="panel panel-next" aria-labelledby="start-title">
+                <h2 id="start-title">Start the investigation</h2>
+                <p class="lead-muted">Choose who will find the root cause and plan the corrective actions.</p>
+                <form id="start-investigation-form" method="post" asp-antiforgery="true" action="/incidents/@incident.Id/investigation" class="inline-fields">
+                    <div class="grow">
+                        <label asp-for="Start.InvestigatorId" class="form-label"></label>
+                        <select asp-for="Start.InvestigatorId" class="form-select">
+                            <option value="">Choose...</option>
+                            @foreach (var person in Model.Investigators)
+                            {
+                                <option value="@person.Id">@person.Name (@person.Role)</option>
+                            }
+                        </select>
+                    </div>
+                    <button type="submit" class="btn btn-dark">Start investigation</button>
+                    <div class="w-100">
+                        <span asp-validation-for="Start.InvestigatorId" class="invalid-feedback d-block"></span>
+                        @Html.ValidationMessage("Start", null, new { @class = "invalid-feedback d-block" })
+                    </div>
+                </form>
+            </section>
+        }
+
+        @if (incident.Status != IncidentStatus.Reported)
+        {
+            <section class="panel" aria-labelledby="cause-title">
+                <h2 id="cause-title">Root cause</h2>
+                @if (can.RecordRootCause)
+                {
+                    <form id="root-cause-form" method="post" asp-antiforgery="true" action="/incidents/@incident.Id/root-cause" class="stack">
+                        <label asp-for="RootCause.Text" class="visually-hidden"></label>
+                        <textarea asp-for="RootCause.Text" class="form-control" rows="3" maxlength="@Limits.RootCause"
+                                  placeholder="Why did it happen? Look past the person to the conditions that allowed it."></textarea>
+                        <span asp-validation-for="RootCause.Text" class="invalid-feedback d-block"></span>
+                        @Html.ValidationMessage("RootCause", null, new { @class = "invalid-feedback d-block" })
+                        <div><button type="submit" class="btn btn-outline-dark btn-sm">Save root cause</button></div>
+                    </form>
+                }
+                else
+                {
+                    <p class="prose">@(incident.RootCause ?? "Not recorded yet.")</p>
+                }
+            </section>
+
+            <section class="panel" id="actions" aria-labelledby="actions-title">
+                <h2 id="actions-title">Corrective actions</h2>
+                @if (incident.Actions.Count == 0)
+                {
+                    <p class="empty">No corrective actions yet.</p>
+                }
+                <ol class="action-list">
+                    @foreach (var action in incident.Actions)
+                    {
+                        var failedHere = Model.FailedActionId == action.Id;
+                        <li class="action action-@action.Status.ToString().ToLowerInvariant()">
+                            <div class="action-main">
+                                <span class="action-number">@action.Number</span>
+                                <div>
+                                    <div class="action-text">@action.Description</div>
+                                    <div class="small text-muted">
+                                        @action.AssigneeName, due <span class="@(action.Overdue ? "text-overdue" : "")">@SiteTime.Format(action.DueDate)</span>
+                                        @if (action.Overdue)
+                                        {
+                                            <span class="flag-overdue">Overdue</span>
+                                        }
+                                    </div>
+                                    @if (action.Status == ActionStatus.Completed)
+                                    {
+                                        <div class="action-note">Done @Site.Format(action.CompletedAt!.Value): @action.CompletionNotes</div>
+                                    }
+                                    else if (action.Status == ActionStatus.Cancelled)
+                                    {
+                                        <div class="action-note">Cancelled: @action.CancellationReason</div>
+                                    }
+                                </div>
+                                <span class="action-status">@action.Status</span>
+                            </div>
+                            @if (action.CanComplete || action.CanCancel)
+                            {
+                                <div class="action-forms">
+                                    @if (action.CanComplete)
+                                    {
+                                        <details open="@(failedHere && Model.Complete.ReturnUrl is null && ViewData.ModelState.ContainsKey("Complete"))">
+                                            <summary>Mark as done</summary>
+                                            <form class="complete-action-form stack" method="post" asp-antiforgery="true" action="@actionsPath/@action.Id/complete">
+                                                <textarea name="Complete.Notes" class="form-control" rows="2" maxlength="@Limits.Notes" required
+                                                          placeholder="What was done? Evidence helps.">@(failedHere ? Model.Complete.Notes : null)</textarea>
+                                                @if (failedHere)
+                                                {
+                                                    @Html.ValidationMessage("Complete.Notes", null, new { @class = "invalid-feedback d-block" })
+                                                    @Html.ValidationMessage("Complete", null, new { @class = "invalid-feedback d-block" })
+                                                }
+                                                <div><button type="submit" class="btn btn-dark btn-sm">Save as done</button></div>
+                                            </form>
+                                        </details>
+                                    }
+                                    @if (action.CanCancel)
+                                    {
+                                        <details open="@(failedHere && ViewData.ModelState.ContainsKey("Cancel"))">
+                                            <summary>Cancel action</summary>
+                                            <form class="cancel-action-form stack" method="post" asp-antiforgery="true" action="@actionsPath/@action.Id/cancel">
+                                                <textarea name="Cancel.Notes" class="form-control" rows="2" maxlength="@Limits.Notes" required
+                                                          placeholder="Why is it no longer needed?">@(failedHere ? Model.Cancel.Notes : null)</textarea>
+                                                @if (failedHere)
+                                                {
+                                                    @Html.ValidationMessage("Cancel.Notes", null, new { @class = "invalid-feedback d-block" })
+                                                    @Html.ValidationMessage("Cancel", null, new { @class = "invalid-feedback d-block" })
+                                                }
+                                                <div><button type="submit" class="btn btn-outline-danger btn-sm">Cancel this action</button></div>
+                                            </form>
+                                        </details>
+                                    }
+                                </div>
+                            }
+                        </li>
+                    }
+                </ol>
+
+                @if (can.AddAction)
+                {
+                    <form id="add-action-form" method="post" asp-antiforgery="true" action="@actionsPath" class="add-action">
+                        <h3>Add a corrective action</h3>
+                        <div class="row g-2">
+                            <div class="col-md-12">
+                                <label asp-for="AddAction.Description" class="form-label"></label>
+                                <input asp-for="AddAction.Description" class="form-control" maxlength="@Limits.ActionDescription"
+                                       placeholder="A concrete change, e.g. Install a convex mirror at the end of aisle 4" />
+                                <span asp-validation-for="AddAction.Description" class="invalid-feedback d-block"></span>
+                            </div>
+                            <div class="col-md-7">
+                                <label asp-for="AddAction.AssigneeId" class="form-label"></label>
+                                <select asp-for="AddAction.AssigneeId" class="form-select">
+                                    <option value="">Choose...</option>
+                                    @foreach (var person in Model.Assignees)
+                                    {
+                                        <option value="@person.Id">@person.Name</option>
+                                    }
+                                </select>
+                                <span asp-validation-for="AddAction.AssigneeId" class="invalid-feedback d-block"></span>
+                            </div>
+                            <div class="col-md-5">
+                                <label asp-for="AddAction.DueDate" class="form-label"></label>
+                                <input asp-for="AddAction.DueDate" type="date" class="form-control" />
+                                <span asp-validation-for="AddAction.DueDate" class="invalid-feedback d-block"></span>
+                            </div>
+                        </div>
+                        @Html.ValidationMessage("AddAction", null, new { @class = "invalid-feedback d-block" })
+                        <div class="mt-2"><button type="submit" class="btn btn-outline-dark btn-sm">Add action</button></div>
+                    </form>
+                }
+            </section>
+        }
+
+        @if (incident.Status == IncidentStatus.Closed)
+        {
+            <section class="panel" aria-labelledby="closed-title">
+                <h2 id="closed-title">Closing summary</h2>
+                <p class="prose">@incident.ClosingSummary</p>
+            </section>
+        }
+
+        @if (can.Close)
+        {
+            <section class="panel" aria-labelledby="close-title">
+                <h2 id="close-title">Close the incident</h2>
+                <p class="lead-muted">Needs the root cause and every action done or cancelled. High and critical incidents need at least one completed action.</p>
+                <form id="close-form" method="post" asp-antiforgery="true" action="/incidents/@incident.Id/close" class="stack">
+                    <label asp-for="Close.Summary" class="visually-hidden"></label>
+                    <textarea asp-for="Close.Summary" class="form-control" rows="3" maxlength="@Limits.Summary"
+                              placeholder="What changed, and what was learned."></textarea>
+                    <span asp-validation-for="Close.Summary" class="invalid-feedback d-block"></span>
+                    @Html.ValidationMessage("Close", null, new { @class = "invalid-feedback d-block" })
+                    <div><button type="submit" class="btn btn-dark btn-sm">Close incident</button></div>
+                </form>
+            </section>
+        }
+
+        @if (can.Reopen)
+        {
+            <section class="panel" aria-labelledby="reopen-title">
+                <h2 id="reopen-title">Reopen</h2>
+                <form id="reopen-form" method="post" asp-antiforgery="true" action="/incidents/@incident.Id/reopen" class="stack">
+                    <label asp-for="Reopen.Reason" class="form-label">Why does it need another look?</label>
+                    <textarea asp-for="Reopen.Reason" class="form-control" rows="2" maxlength="@Limits.Notes"></textarea>
+                    <span asp-validation-for="Reopen.Reason" class="invalid-feedback d-block"></span>
+                    @Html.ValidationMessage("Reopen", null, new { @class = "invalid-feedback d-block" })
+                    <div><button type="submit" class="btn btn-outline-dark btn-sm">Reopen incident</button></div>
+                </form>
+            </section>
+        }
+    </div>
+
+    <aside class="col-lg-4">
+        <section class="panel" aria-labelledby="history-title">
+            <h2 id="history-title">History</h2>
+            <ol class="timeline" id="history">
+                @foreach (var entry in incident.History)
+                {
+                    <li class="timeline-@entry.Kind.ToString().ToLowerInvariant()">
+                        <div class="timeline-what">@Labels.Of(entry.Kind) by @entry.ActorName</div>
+                        <div class="timeline-when">@Site.Format(entry.At)</div>
+                        @if (entry.Detail is { } detail)
+                        {
+                            <div class="timeline-detail">@(entry.Kind == IncidentEventKind.InvestigationStarted ? $"Investigator: {detail}" : detail)</div>
+                        }
+                    </li>
+                }
+            </ol>
+        </section>
+    </aside>
+</div>

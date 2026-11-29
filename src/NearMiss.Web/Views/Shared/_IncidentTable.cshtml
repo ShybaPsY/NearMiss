@@ -1,0 +1,37 @@
+@model IReadOnlyList<IncidentListItem>
+<div class="table-responsive">
+    <table class="table incident-table align-middle" id="incidents">
+        <thead>
+            <tr>
+                <th scope="col">#</th>
+                <th scope="col">Incident</th>
+                <th scope="col">Severity</th>
+                <th scope="col">Status</th>
+                <th scope="col">Happened</th>
+                <th scope="col" class="text-end">Open actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var item in Model)
+            {
+                <tr>
+                    <td class="text-muted">@item.Id</td>
+                    <td>
+                        <a class="incident-link" href="/incidents/@item.Id">@item.Title</a>
+                        <div class="small text-muted">@Labels.Of(item.Type) at @item.Location</div>
+                    </td>
+                    <td><span class="@Labels.BadgeClass(item.Severity)">@item.Severity</span></td>
+                    <td>
+                        <span class="@Labels.BadgeClass(item.Status)">@Labels.Of(item.Status)</span>
+                        @if (item.InvestigationOverdue)
+                        {
+                            <span class="flag-overdue">Overdue</span>
+                        }
+                    </td>
+                    <td class="text-nowrap small">@Site.Format(item.OccurredAt)</td>
+                    <td class="text-end">@item.OpenActions</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>

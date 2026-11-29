@@ -75,6 +75,8 @@ public sealed class AdminTests(WebFixture web) : IAsyncLifetime
         page = await admin.SubmitAsync(page, $"#deactivate-form-{TestUsers.Walter.Id}");
 
         Assert.Contains("Walter Worker can no longer sign in.", page.TextOf(".alert-success"));
+        // The cookie is re-checked when a request comes later than it was issued; the test clock stands still.
+        web.Time.Advance(TimeSpan.FromSeconds(1));
         var response = await walter.Client.GetAsync("/");
         Assert.Equal(HttpStatusCode.Found, response.StatusCode);
         Assert.StartsWith("/account/login", response.Headers.Location!.PathAndQuery);

@@ -1,0 +1,70 @@
+@model IReadOnlyList<UserRow>
+@{
+    ViewData["Title"] = "People";
+}
+<div class="page-head">
+    <div>
+        <h1>People</h1>
+        <p class="lead-muted">Who can sign in, and what each role may do. Deactivated people keep their history.</p>
+    </div>
+    <a class="btn btn-dark btn-sm" href="/admin/users/new">Add a person</a>
+</div>
+
+<div class="table-responsive">
+    <table class="table align-middle" id="users">
+        <thead>
+            <tr>
+                <th scope="col">Name</th>
+                <th scope="col">Email</th>
+                <th scope="col">Role</th>
+                <th scope="col">Account</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var user in Model)
+            {
+                <tr class="@(user.IsActive ? "" : "row-inactive")">
+                    <td>@user.Name @if (user.IsMe) { <span class="small text-muted">(you)</span> }</td>
+                    <td class="small">@user.Email</td>
+                    <td>
+                        @if (user.IsMe)
+                        {
+                            <span class="role-tag">@user.Role</span>
+                        }
+                        else
+                        {
+                            <form id="role-form-@user.Id" method="post" asp-antiforgery="true" action="/admin/users/@user.Id/role" class="inline-fields">
+                                <label for="role-@user.Id" class="visually-hidden">Role of @user.Name</label>
+                                <select id="role-@user.Id" name="Role" class="form-select form-select-sm">
+                                    @foreach (var role in Enum.GetValues<Role>())
+                                    {
+                                        <option value="@role" selected="@(user.Role == role)">@role</option>
+                                    }
+                                </select>
+                                <button type="submit" class="btn btn-outline-dark btn-sm">Change</button>
+                            </form>
+                        }
+                    </td>
+                    <td>
+                        @if (user.IsMe)
+                        {
+                            <span class="small text-muted">Active</span>
+                        }
+                        else if (user.IsActive)
+                        {
+                            <form id="deactivate-form-@user.Id" method="post" asp-antiforgery="true" action="/admin/users/@user.Id/deactivate">
+                                <button type="submit" class="btn btn-outline-danger btn-sm">Deactivate</button>
+                            </form>
+                        }
+                        else
+                        {
+                            <form id="activate-form-@user.Id" method="post" asp-antiforgery="true" action="/admin/users/@user.Id/activate">
+                                <button type="submit" class="btn btn-outline-dark btn-sm">Activate</button>
+                            </form>
+                        }
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>
