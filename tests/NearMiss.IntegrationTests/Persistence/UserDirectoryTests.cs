@@ -1,5 +1,6 @@
 using NearMiss.Application.Users;
 using NearMiss.Infrastructure.Identity;
+using NearMiss.Infrastructure.Tenancy;
 using NearMiss.IntegrationTests.Infrastructure;
 
 namespace NearMiss.IntegrationTests.Persistence;
@@ -62,5 +63,6 @@ public sealed class UserDirectoryTests(PostgresFixture db) : IAsyncLifetime
         DisplayName = name,
         Role = role,
         IsActive = active,
+        WorkspaceId = Workspace.DefaultId,
     };
 }

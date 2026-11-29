@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
+using NearMiss.Infrastructure.Tenancy;
 
 namespace NearMiss.Infrastructure.Persistence;
 
@@ -9,5 +10,6 @@ internal sealed class DesignTimeDbContextFactory : IDesignTimeDbContextFactory<N
     public NearMissDbContext CreateDbContext(string[] args) =>
         new(new DbContextOptionsBuilder<NearMissDbContext>()
             .UseNpgsql("Host=localhost;Database=nearmiss_design")
-            .Options);
+            .Options,
+            new WorkspaceScope());
 }

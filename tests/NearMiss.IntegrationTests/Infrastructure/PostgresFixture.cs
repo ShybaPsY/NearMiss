@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using NearMiss.Infrastructure.Persistence;
+using NearMiss.Infrastructure.Tenancy;
 using Testcontainers.PostgreSql;
 
 namespace NearMiss.IntegrationTests.Infrastructure;
@@ -14,16 +15,22 @@ public sealed class PostgresFixture : IAsyncLifetime
 
     public string ConnectionString => _container.GetConnectionString();
 
-    public NearMissDbContext CreateContext() =>
-        new(new DbContextOptionsBuilder<NearMissDbContext>().UseNpgsql(ConnectionString).Options);
+    /// <summary>A context working in the given workspace (by default the one a real installation has).</summary>
+    public NearMissDbContext CreateContext(Guid? workspace = null) =>
+        CreateContext(WorkspaceScope.Of(workspace ?? Workspace.DefaultId));
 
+    public NearMissDbContext CreateContext(WorkspaceScope scope) =>
+        new(new DbContextOptionsBuilder<NearMissDbContext>().UseNpgsql(ConnectionString).Options, scope);
+
+    /// <summary>Empties every table except the default workspace the migrations create.</summary>
     public async Task ResetAsync()
     {
         await using var db = CreateContext();
         await db.Database.ExecuteSqlRawAsync(
             """
             TRUNCATE "IncidentEvents", "CorrectiveActions", "Incidents", "AspNetUserClaims",
-                     "AspNetUserLogins", "AspNetUserTokens", "AspNetUsers" RESTART IDENTITY CASCADE
+                     "AspNetUserLogins", "AspNetUserTokens", "AspNetUsers" RESTART IDENTITY CASCADE;
+            DELETE FROM "Workspaces" WHERE "Id" <> '6f1d4c3a-0000-4000-8000-000000000001';
             """);
     }
 

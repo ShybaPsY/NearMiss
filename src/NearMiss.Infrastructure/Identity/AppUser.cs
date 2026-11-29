@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Identity;
 using NearMiss.Application.Users;
+using NearMiss.Infrastructure.Tenancy;
 
 namespace NearMiss.Infrastructure.Identity;
 
@@ -15,4 +16,10 @@ public sealed class AppUser : IdentityUser
 
     /// <summary>People who left keep their history but can no longer sign in or be assigned.</summary>
     public bool IsActive { get; set; } = true;
+
+    /// <summary>The workspace this person belongs to; they see and change nothing outside it.</summary>
+    public Guid WorkspaceId { get; set; }
+
+    /// <summary>When the person accepted the demo terms on registering (demo only).</summary>
+    public DateTimeOffset? TermsAcceptedAt { get; set; }
 }

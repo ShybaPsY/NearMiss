@@ -7,6 +7,7 @@ using Microsoft.Extensions.Time.Testing;
 using NearMiss.Domain;
 using NearMiss.Infrastructure.Identity;
 using NearMiss.Infrastructure.Incidents;
+using NearMiss.Infrastructure.Tenancy;
 using NearMiss.IntegrationTests.Infrastructure;
 using NearMiss.Testing;
 
@@ -47,6 +48,7 @@ public sealed class WebFixture : WebApplicationFactory<Program>, IAsyncLifetime
                 PasswordHash = PasswordHash,
                 SecurityStamp = Guid.NewGuid().ToString(),
                 LockoutEnabled = true,
+                WorkspaceId = Workspace.DefaultId,
             });
         }
 
