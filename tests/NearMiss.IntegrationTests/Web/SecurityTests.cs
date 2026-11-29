@@ -135,20 +135,69 @@ public sealed class SecurityTests(WebFixture web) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Behind_a_trusted_proxy_the_sign_in_cookie_is_https_only()
+    public async Task Behind_a_trusted_proxy_the_cookies_are_https_only()
     {
         await using var app = web.WithWebHostBuilder(b => b.UseSetting("ReverseProxy:Enabled", "true"));
-        var browser = new Browser(app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false }));
-        browser.Client.DefaultRequestHeaders.Add("X-Forwarded-Proto", "https");
-        var login = await browser.GetAsync("/account/login");
+        // Secure cookies are not sent back over the test's plain http, so this test carries them itself.
+        var client = app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false, HandleCookies = false });
+        client.DefaultRequestHeaders.Add("X-Forwarded-Proto", "https");
+        var jar = new Dictionary<string, string>();
+        var seen = new List<string>();
 
-        var response = await browser.PostAsync(login, "#login-form", "/account/login", new()
+        async Task<HttpResponseMessage> Send(HttpMethod method, string url, Dictionary<string, string>? form = null)
         {
-            ["Email"] = TestUsers.Sam.Email,
+            using var request = new HttpRequestMessage(method, url);
+            if (form is not null)
+            {
+                request.Content = new FormUrlEncodedContent(form);
+            }
+
+            if (jar.Count > 0)
+            {
+                request.Headers.Add("Cookie", string.Join("; ", jar.Select(c => $"{c.Key}={c.Value}")));
+            }
+
+            var response = await client.SendAsync(request);
+            foreach (var cookie in Cookies(response))
+            {
+                seen.Add(cookie);
+                var pair = cookie.Split(';')[0].Split('=', 2);
+                jar[pair[0]] = pair[1];
+            }
+
+            return response;
+        }
+
+        async Task<string> TokenOf(string url, string form)
+        {
+            var html = await (await Send(HttpMethod.Get, url)).Content.ReadAsStringAsync();
+            return new AngleSharp.Html.Parser.HtmlParser().ParseDocument(html)
+                .QuerySelector($"{form} input[name=__RequestVerificationToken]")!.GetAttribute("value")!;
+        }
+
+        await Send(HttpMethod.Post, "/account/login", new()
+        {
+            ["__RequestVerificationToken"] = await TokenOf("/account/login", "#login-form"),
+            ["Email"] = TestUsers.Rita.Email,
             ["Password"] = TestUsers.Password,
         });
+        var reported = await Send(HttpMethod.Post, "/incidents/new", new()
+        {
+            ["__RequestVerificationToken"] = await TokenOf("/incidents/new", "#report-form"),
+            ["Title"] = "Wet floor",
+            ["Description"] = "Near the canteen",
+            ["Type"] = "NearMiss",
+            ["Severity"] = "Low",
+            ["Location"] = "Canteen",
+            ["OccurredAt"] = "2026-03-10T08:00",
+        });
 
-        Assert.Contains(AuthCookie(response), c => c.Contains("secure", StringComparison.OrdinalIgnoreCase));
+        Assert.Equal(HttpStatusCode.Found, reported.StatusCode);
+        foreach (var name in new[] { ".AspNetCore.Antiforgery", "nearmiss.auth=", ".AspNetCore.Mvc.CookieTempDataProvider=" })
+        {
+            var cookie = seen.First(c => c.StartsWith(name, StringComparison.Ordinal));
+            Assert.Contains("secure", cookie, StringComparison.OrdinalIgnoreCase);
+        }
     }
 
     [Fact]
@@ -172,10 +221,12 @@ public sealed class SecurityTests(WebFixture web) : IAsyncLifetime
         : response.Content.Headers.TryGetValues(name, out var content) ? string.Join(", ", content)
         : null;
 
+    private static IEnumerable<string> Cookies(HttpResponseMessage response) =>
+        response.Headers.TryGetValues("Set-Cookie", out var values) ? values : [];
+
     private static List<string> AuthCookie(HttpResponseMessage response)
     {
-        var cookies = response.Headers.TryGetValues("Set-Cookie", out var values) ? values : [];
-        var auth = cookies.Where(c => c.StartsWith("nearmiss.auth=", StringComparison.Ordinal)).ToList();
+        var auth = Cookies(response).Where(c => c.StartsWith("nearmiss.auth=", StringComparison.Ordinal)).ToList();
         Assert.NotEmpty(auth);
         return auth;
     }
