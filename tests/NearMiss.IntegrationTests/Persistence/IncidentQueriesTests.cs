@@ -88,6 +88,19 @@ public sealed class IncidentQueriesTests(PostgresFixture db) : IAsyncLifetime
         Assert.Equal([expected], page.Items.Select(i => i.Title));
     }
 
+    [Theory]
+    [InlineData("' OR '1'='1")]
+    [InlineData("x'); DROP TABLE \"Incidents\"; --")]
+    public async Task Search_text_is_treated_as_data_not_as_sql(string text)
+    {
+        await SeedAsync(An.Incident().WithTitle("Forklift reversing").Build());
+
+        var page = await SearchAsync(new IncidentSearch { Text = text }, SignedIn.Supervisor);
+
+        Assert.Empty(page.Items);
+        Assert.Equal(1, (await SearchAsync(new IncidentSearch(), SignedIn.Supervisor)).TotalCount);
+    }
+
     [Fact]
     public async Task The_date_range_covers_whole_days()
     {

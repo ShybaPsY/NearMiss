@@ -78,6 +78,8 @@ public sealed class WebFixture : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("Database:MigrateOnStartup", "false");
         builder.UseSetting("Demo:Enabled", "false");
         builder.UseSetting("Site:TimeZone", "UTC");
+        // All test requests come from the same address; the limit itself has its own test.
+        builder.UseSetting("RateLimiting:SignInPerMinute", "10000");
         builder.ConfigureServices(services =>
         {
             services.RemoveAll<TimeProvider>();
