@@ -16,7 +16,7 @@ public sealed class DemoSeederTests(WebFixture web) : IAsyncLifetime
     public Task DisposeAsync() => Task.CompletedTask;
 
     [Fact]
-    public async Task The_demo_fills_an_empty_database_once()
+    public async Task Resetting_the_sample_space_always_gives_the_same_sample_data()
     {
         await SeedDemoAsync();
         await SeedDemoAsync();
@@ -57,6 +57,6 @@ public sealed class DemoSeederTests(WebFixture web) : IAsyncLifetime
     private async Task SeedDemoAsync()
     {
         await using var scope = web.Services.CreateAsyncScope();
-        await scope.ServiceProvider.GetRequiredService<DemoSeeder>().SeedAsync(CancellationToken.None);
+        await scope.ServiceProvider.GetRequiredService<DemoSeeder>().ResetSampleAsync(CancellationToken.None);
     }
 }

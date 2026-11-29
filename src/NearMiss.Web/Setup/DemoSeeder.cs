@@ -28,6 +28,13 @@ public sealed class DemoSeeder(
     private readonly DemoOptions _options = options.Value;
     private readonly ILogger<DemoSeeder> _logger = logger;
 
+    /// <summary>Deletes everything in the shared sample space and creates the sample people and incidents again.</summary>
+    public Task ResetSampleAsync(CancellationToken cancellationToken) => throw new NotImplementedException();
+
+    /// <summary>Deletes the private test spaces whose time is up, with their people and incidents.</summary>
+    public Task<int> DeleteExpiredSpacesAsync(DateTimeOffset now, CancellationToken cancellationToken) =>
+        throw new NotImplementedException();
+
     public async Task SeedAsync(CancellationToken cancellationToken)
     {
         if (await _db.Users.AnyAsync(u => u.WorkspaceId == Workspace.SampleId, cancellationToken))
