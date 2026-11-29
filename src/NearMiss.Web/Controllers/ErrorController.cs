@@ -17,6 +17,7 @@ public sealed class ErrorController : Controller
     {
         StatusCodes.Status404NotFound => Page("NotFound", code),
         StatusCodes.Status403Forbidden => Page("Forbidden", code),
+        StatusCodes.Status429TooManyRequests => Page("TooManyRequests", code),
         _ => Page("Error", code),
     };
 

@@ -1,5 +1,7 @@
+using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using NearMiss.Application.Users;
@@ -8,6 +10,11 @@ using NearMiss.Infrastructure.Persistence;
 using NearMiss.Web.Security;
 
 namespace NearMiss.Web.Setup;
+
+public static class RateLimits
+{
+    public const string SignIn = "sign-in";
+}
 
 public static class ServiceSetup
 {
@@ -36,6 +43,8 @@ public static class ServiceSetup
             options.Cookie.Name = "nearmiss.auth";
             options.Cookie.HttpOnly = true;
             options.Cookie.SameSite = SameSiteMode.Lax;
+            // Secure whenever the request came over HTTPS (behind a proxy, see ReverseProxy:Enabled).
+            options.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
             options.LoginPath = "/account/login";
             options.ExpireTimeSpan = TimeSpan.FromHours(8);
             options.SlidingExpiration = true;
@@ -70,6 +79,29 @@ public static class ServiceSetup
             .AddPolicy(Policies.Admin, policy => policy.RequireRole(nameof(Role.Admin)));
 
         services.AddHealthChecks().AddDbContextCheck<NearMissDbContext>();
+
+        var signInPerMinute = configuration.GetSection("RateLimiting").Get<RateLimitingOptions>()?.SignInPerMinute ?? 10;
+        services.AddRateLimiter(options =>
+        {
+            options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+            options.AddPolicy(RateLimits.SignIn, context => RateLimitPartition.GetFixedWindowLimiter(
+                context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+                _ => new FixedWindowRateLimiterOptions
+                {
+                    PermitLimit = signInPerMinute,
+                    Window = TimeSpan.FromMinutes(1),
+                    QueueLimit = 0,
+                }));
+        });
+
+        services.Configure<ReverseProxyOptions>(configuration.GetSection("ReverseProxy"));
+        services.Configure<ForwardedHeadersOptions>(options =>
+        {
+            options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+            // The proxy's address is not known in advance on container platforms.
+            options.KnownIPNetworks.Clear();
+            options.KnownProxies.Clear();
+        });
 
         services.Configure<DatabaseOptions>(configuration.GetSection("Database"));
         services.Configure<DemoOptions>(configuration.GetSection("Demo"));
