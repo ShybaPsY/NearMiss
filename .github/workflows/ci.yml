@@ -58,3 +58,25 @@ jobs:
         with:
           name: coverage-report
           path: TestResults/coverage
+
+  container:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      # Builds the image and starts it with PostgreSQL exactly as `docker compose --profile app up` does.
+      - name: Build and start the app with Docker Compose
+        run: docker compose --profile app up --detach --build --wait
+
+      - name: Smoke test
+        run: |
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent http://localhost:8080/health; then break; fi
+            sleep 2
+          done
+          curl --fail --silent http://localhost:8080/health
+          curl --fail --silent http://localhost:8080/account/login | grep --quiet "Try the demo"
+
+      - name: Logs
+        if: always()
+        run: docker compose --profile app logs web

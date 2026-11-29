@@ -14,6 +14,9 @@ builder.Services.AddNearMissWeb(builder.Configuration);
 
 var app = builder.Build();
 
+// Fail at startup, not on the first page, when Site:TimeZone names a zone this machine does not know.
+_ = app.Services.GetRequiredService<SiteTime>();
+
 if (!app.Environment.IsDevelopment())
 {
     app.UseExceptionHandler("/error");
