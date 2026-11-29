@@ -12,7 +12,12 @@ public sealed class NearMissDbContext(DbContextOptions<NearMissDbContext> option
 {
     internal const string WorkspaceColumn = "WorkspaceId";
 
+    private static readonly Type[] WorkspaceData = [typeof(Incident), typeof(CorrectiveAction), typeof(IncidentEvent)];
+
     private readonly WorkspaceScope _workspace = workspace;
+
+    /// <summary>The workspace every query is limited to; without one, the empty id matches no row.</summary>
+    internal Guid WorkspaceFilter => _workspace.Current ?? Guid.Empty;
 
     public DbSet<Workspace> Workspaces => Set<Workspace>();
 
@@ -38,5 +43,43 @@ public sealed class NearMissDbContext(DbContextOptions<NearMissDbContext> option
         builder.Entity<CorrectiveAction>().HasIndex(WorkspaceColumn);
         builder.Entity<IncidentEvent>().Property<Guid>(WorkspaceColumn);
         builder.Entity<IncidentEvent>().HasIndex(WorkspaceColumn);
+
+        // Every query of incident data sees only the current workspace, whoever writes the query.
+        builder.Entity<Incident>().HasQueryFilter(i => EF.Property<Guid>(i, WorkspaceColumn) == WorkspaceFilter);
+        builder.Entity<CorrectiveAction>().HasQueryFilter(a => EF.Property<Guid>(a, WorkspaceColumn) == WorkspaceFilter);
+        builder.Entity<IncidentEvent>().HasQueryFilter(e => EF.Property<Guid>(e, WorkspaceColumn) == WorkspaceFilter);
+    }
+
+    public override int SaveChanges(bool acceptAllChangesOnSuccess)
+    {
+        StampWorkspace();
+        return base.SaveChanges(acceptAllChangesOnSuccess);
+    }
+
+    public override Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
+    {
+        StampWorkspace();
+        return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+    }
+
+    /// <summary>New incidents, actions and history entries go into the current workspace, or are refused.</summary>
+    private void StampWorkspace()
+    {
+        foreach (var entry in ChangeTracker.Entries())
+        {
+            if (entry.State != EntityState.Added || !WorkspaceData.Contains(entry.Metadata.ClrType))
+            {
+                continue;
+            }
+
+            var column = entry.Property(WorkspaceColumn);
+            if (column.CurrentValue is Guid id && id != Guid.Empty)
+            {
+                continue;
+            }
+
+            column.CurrentValue = _workspace.Current
+                ?? throw new InvalidOperationException("Incident data can only be saved inside a workspace.");
+        }
     }
 }

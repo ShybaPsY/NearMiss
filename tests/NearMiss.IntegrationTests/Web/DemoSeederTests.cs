@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using NearMiss.Application.Users;
 using NearMiss.Domain;
+using NearMiss.Infrastructure.Tenancy;
 using NearMiss.Web.Setup;
 
 namespace NearMiss.IntegrationTests.Web;
@@ -20,8 +21,8 @@ public sealed class DemoSeederTests(WebFixture web) : IAsyncLifetime
         await SeedDemoAsync();
         await SeedDemoAsync();
 
-        await using var db = web.Database.CreateContext();
-        Assert.Equal(5, await db.Users.CountAsync());
+        await using var db = web.Database.CreateContext(Workspace.SampleId);
+        Assert.Equal(5, await db.Users.CountAsync(u => u.WorkspaceId == Workspace.SampleId));
         var statuses = await db.Incidents.GroupBy(i => i.Status).ToDictionaryAsync(g => g.Key, g => g.Count());
         Assert.Equal(3, statuses[IncidentStatus.Reported]);
         Assert.Equal(5, statuses[IncidentStatus.UnderInvestigation]);

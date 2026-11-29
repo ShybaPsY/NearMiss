@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Options;
 using NearMiss.Infrastructure.Identity;
+using NearMiss.Infrastructure.Tenancy;
 
 namespace NearMiss.Web.Security;
 
@@ -14,6 +15,7 @@ public sealed class AppClaimsPrincipalFactory(UserManager<AppUser> userManager, 
         var identity = await base.GenerateClaimsAsync(user);
         identity.AddClaim(new Claim(ClaimTypes.Role, user.Role.ToString()));
         identity.AddClaim(new Claim(AppClaims.DisplayName, user.DisplayName));
+        identity.AddClaim(new Claim(WorkspaceScope.ClaimType, user.WorkspaceId.ToString()));
         return identity;
     }
 }

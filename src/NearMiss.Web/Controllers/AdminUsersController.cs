@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using NearMiss.Application.Users;
 using NearMiss.Infrastructure.Identity;
+using NearMiss.Infrastructure.Tenancy;
 using NearMiss.Web.Models;
 using NearMiss.Web.Security;
 
@@ -11,17 +12,23 @@ namespace NearMiss.Web.Controllers;
 
 [Authorize(Policy = Policies.Admin)]
 [Route("admin/users")]
-public sealed class AdminUsersController(UserManager<AppUser> users) : AppController
+public sealed class AdminUsersController(UserManager<AppUser> users, WorkspaceScope workspace) : AppController
 {
     private const string NotOnYourself = "You cannot deactivate or demote your own account.";
 
     private readonly UserManager<AppUser> _users = users;
+    private readonly WorkspaceScope _workspace = workspace;
+
+    /// <summary>Admins manage the people of their own workspace only.</summary>
+    private Guid Workspace => _workspace.Current ?? throw new InvalidOperationException("The admin has no workspace.");
 
     [HttpGet("")]
     public async Task<IActionResult> Index(CancellationToken cancellationToken)
     {
         var me = Me.Id;
+        var workspace = Workspace;
         var rows = await _users.Users
+            .Where(u => u.WorkspaceId == workspace)
             .OrderBy(u => u.DisplayName)
             .Select(u => new UserRow(u.Id, u.DisplayName, u.Email ?? string.Empty, u.Role, u.IsActive, u.Id == me))
             .ToListAsync(cancellationToken);
@@ -46,6 +53,7 @@ public sealed class AdminUsersController(UserManager<AppUser> users) : AppContro
             EmailConfirmed = true,
             DisplayName = form.DisplayName!.Trim(),
             Role = form.Role!.Value,
+            WorkspaceId = Workspace,
         };
         var result = await _users.CreateAsync(user, form.Password!);
         if (!result.Succeeded)
@@ -87,7 +95,7 @@ public sealed class AdminUsersController(UserManager<AppUser> users) : AppContro
         }
 
         var user = await _users.FindByIdAsync(id);
-        if (user is null)
+        if (user is null || user.WorkspaceId != Workspace)
         {
             return NotFound();
         }

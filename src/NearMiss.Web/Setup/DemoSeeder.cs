@@ -1,6 +1,9 @@
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using NearMiss.Application.Incidents;
 using NearMiss.Domain;
+using NearMiss.Infrastructure.Persistence;
+using NearMiss.Infrastructure.Tenancy;
 
 namespace NearMiss.Web.Setup;
 
@@ -10,12 +13,16 @@ namespace NearMiss.Web.Setup;
 /// </summary>
 public sealed class DemoSeeder(
     AccountSeeder accounts,
+    NearMissDbContext db,
+    WorkspaceScope workspace,
     IIncidentRepository incidents,
     TimeProvider time,
     IOptions<DemoOptions> options,
     ILogger<DemoSeeder> logger)
 {
     private readonly AccountSeeder _accounts = accounts;
+    private readonly NearMissDbContext _db = db;
+    private readonly WorkspaceScope _workspace = workspace;
     private readonly IIncidentRepository _incidents = incidents;
     private readonly TimeProvider _time = time;
     private readonly DemoOptions _options = options.Value;
@@ -23,11 +30,24 @@ public sealed class DemoSeeder(
 
     public async Task SeedAsync(CancellationToken cancellationToken)
     {
-        if (await _accounts.AnyAccountAsync())
+        if (await _db.Users.AnyAsync(u => u.WorkspaceId == Workspace.SampleId, cancellationToken))
         {
             return;
         }
 
+        if (await _db.Workspaces.FindAsync([Workspace.SampleId], cancellationToken) is null)
+        {
+            _db.Workspaces.Add(new Workspace
+            {
+                Id = Workspace.SampleId,
+                Name = "Shared sample space",
+                Kind = WorkspaceKind.Sample,
+                CreatedAt = _time.GetUtcNow(),
+            });
+            await _db.SaveChangesAsync(cancellationToken);
+        }
+
+        using var sample = _workspace.Use(Workspace.SampleId);
         var people = (await _accounts.SeedDemoPeopleAsync(_options.Password))
             .SelectMany(g => g.Value)
             .ToDictionary(u => u.DisplayName, u => new Actor(u.Id, u.DisplayName));

@@ -20,5 +20,6 @@ internal sealed class UserDirectory(NearMissDbContext db) : IUserDirectory
             .Select(u => new UserSummary(u.Id, u.DisplayName, u.Role))
             .ToListAsync(cancellationToken);
 
-    private IQueryable<AppUser> Active() => _db.Users.AsNoTracking().Where(u => u.IsActive);
+    private IQueryable<AppUser> Active() =>
+        _db.Users.AsNoTracking().Where(u => u.IsActive && u.WorkspaceId == _db.WorkspaceFilter);
 }

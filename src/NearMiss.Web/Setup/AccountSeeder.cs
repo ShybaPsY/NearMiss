@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using NearMiss.Application.Users;
 using NearMiss.Infrastructure.Identity;
+using NearMiss.Infrastructure.Tenancy;
 
 namespace NearMiss.Web.Setup;
 
@@ -32,7 +33,7 @@ public sealed class AccountSeeder(UserManager<AppUser> users, IOptions<InitialAd
             return;
         }
 
-        await CreateAsync(_admin.Email, _admin.Name, Role.Admin, _admin.Password);
+        await CreateAsync(_admin.Email, _admin.Name, Role.Admin, _admin.Password, Workspace.DefaultId);
         _logger.LogInformation("Created the initial admin account {Email}", _admin.Email);
     }
 
@@ -41,15 +42,23 @@ public sealed class AccountSeeder(UserManager<AppUser> users, IOptions<InitialAd
         var created = new List<AppUser>();
         foreach (var (email, name, role) in DemoPeople)
         {
-            created.Add(await CreateAsync(email, name, role, password));
+            created.Add(await CreateAsync(email, name, role, password, Workspace.SampleId));
         }
 
         return created.GroupBy(u => u.Role).ToDictionary(g => g.Key, g => g.ToList());
     }
 
-    private async Task<AppUser> CreateAsync(string email, string name, Role role, string password)
+    private async Task<AppUser> CreateAsync(string email, string name, Role role, string password, Guid workspace)
     {
-        var user = new AppUser { UserName = email, Email = email, EmailConfirmed = true, DisplayName = name, Role = role };
+        var user = new AppUser
+        {
+            UserName = email,
+            Email = email,
+            EmailConfirmed = true,
+            DisplayName = name,
+            Role = role,
+            WorkspaceId = workspace,
+        };
         var result = await _users.CreateAsync(user, password);
         if (!result.Succeeded)
         {
