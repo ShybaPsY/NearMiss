@@ -182,6 +182,78 @@ public sealed class IncidentPagesTests(WebFixture web) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Page_links_keep_the_filters()
+    {
+        var browser = web.NewBrowser();
+        await browser.SignInAsync(TestUsers.Sam);
+        for (var n = 1; n <= 25; n++)
+        {
+            await web.SeedAsync(An.Incident().WithTitle($"Forklift #{n}").WithSeverity(Severity.Critical)
+                .WithType(IncidentType.NearMiss).OccurredAt(TestClock.Now.AddDays(-n)).Build());
+        }
+
+        var page = await browser.GetAsync(
+            "/incidents?Status=Reported&Severity=Critical&Type=NearMiss&Text=fork&From=2026-01-01&To=2026-03-10"
+            + "&OverdueOnly=false&Sort=Oldest&PageSize=10");
+
+        var next = page.Document.QuerySelector("a[rel=next]")!.GetAttribute("href");
+        page = await browser.GetAsync(next!);
+
+        Assert.Equal(
+            "/incidents?Status=Reported&Severity=Critical&Type=NearMiss&Text=fork&From=2026-01-01&To=2026-03-10"
+            + "&Sort=Oldest&Page=2&PageSize=10",
+            next);
+        Assert.Equal("Page 2 of 3", page.TextOf(".pager span"));
+        Assert.NotNull(page.Document.QuerySelector("a[rel=prev]"));
+        Assert.Contains("Forklift #15", page.TextOf("#incidents"));
+    }
+
+    [Fact]
+    public async Task A_supervisor_cancels_an_action_and_reopens_a_closed_incident()
+    {
+        var browser = web.NewBrowser();
+        await browser.SignInAsync(TestUsers.Sam);
+        var id = await web.SeedAsync(An.Incident().UnderInvestigation().WithRootCause().WithAction().Build());
+        var page = await browser.GetAsync($"/incidents/{id}");
+
+        page = await browser.SubmitAsync(page, ".cancel-action-form", new() { ["Cancel.Notes"] = "Done another way" });
+        Assert.Contains("Cancelled: Done another way", page.TextOf("#actions"));
+        page = await browser.SubmitAsync(page, "#close-form", new() { ["Close.Summary"] = "Handled by a briefing" });
+        page = await browser.SubmitAsync(page, "#reopen-form", new() { ["Reopen.Reason"] = "It happened again" });
+
+        Assert.Equal("Under investigation", page.TextOf("#incident-status"));
+        Assert.Contains("Reopened by Sam Supervisor", page.TextOf("#history"));
+    }
+
+    [Fact]
+    public async Task A_refused_step_from_my_actions_goes_back_there_with_the_reason()
+    {
+        var browser = web.NewBrowser();
+        await browser.SignInAsync(TestUsers.Walter);
+        await web.SeedAsync(An.Incident().UnderInvestigation().WithAction(assignee: People.Worker).Build());
+        var page = await browser.GetAsync("/actions");
+
+        page = await browser.SubmitAsync(page, ".complete-action-form", new() { ["Complete.Notes"] = " " });
+
+        Assert.Equal("/actions", page.Path);
+        Assert.Contains("This field is required.", page.TextOf(".alert-danger"));
+    }
+
+    [Fact]
+    public async Task Missing_workflow_input_is_explained_next_to_the_form()
+    {
+        var browser = web.NewBrowser();
+        await browser.SignInAsync(TestUsers.Sam);
+        var id = await web.SeedAsync(An.Incident().UnderInvestigation().WithAction(assignee: People.Worker).Build());
+        var page = await browser.GetAsync($"/incidents/{id}");
+
+        page = await browser.SubmitAsync(page, ".complete-action-form", new() { ["Complete.Notes"] = "" });
+
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, page.Status);
+        Assert.Contains("This field is required.", page.TextOf("#actions"));
+    }
+
+    [Fact]
     public async Task The_dashboard_counts_open_incidents_by_severity()
     {
         var browser = web.NewBrowser();
