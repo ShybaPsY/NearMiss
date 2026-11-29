@@ -17,6 +17,9 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      - name: Check that source files are plain ASCII
+        run: build/check-ascii.sh
+
       - uses: actions/setup-dotnet@v6
         with:
           global-json-file: global.json
@@ -25,6 +28,14 @@ jobs:
         run: |
           dotnet tool restore
           dotnet restore
+
+      - name: Check for packages with known vulnerabilities
+        run: |
+          dotnet list package --vulnerable --include-transitive | tee vulnerable.txt
+          if grep --quiet --ignore-case "has the following vulnerable packages" vulnerable.txt; then
+            echo "::error::A package has a known vulnerability; update it."
+            exit 1
+          fi
 
       - name: Check formatting
         run: dotnet format --verify-no-changes --no-restore
