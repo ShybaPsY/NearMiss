@@ -42,8 +42,14 @@ public sealed class Incident
 
     public string? RootCause { get; private set; }
 
+    public DateTimeOffset? ClosedAt { get; private set; }
+
+    public string? ClosingSummary { get; private set; }
+
     /// <summary>Changes on every update, so the database can detect two people editing at once.</summary>
     public DateTimeOffset UpdatedAt { get; private set; }
+
+    public IReadOnlyList<CorrectiveAction> Actions => throw new NotImplementedException();
 
     public IReadOnlyList<IncidentEvent> History => _history.AsReadOnly();
 
@@ -119,6 +125,20 @@ public sealed class Incident
         RootCause = Text.Required(rootCause, "Root cause", Limits.RootCause);
         Record(IncidentEventKind.RootCauseRecorded, by, now, RootCause);
     }
+
+    public CorrectiveAction AddCorrectiveAction(
+        string description, Actor assignee, DateOnly dueDate, Actor by, DateTimeOffset now) =>
+        throw new NotImplementedException();
+
+    public void CompleteAction(Guid actionId, string notes, Actor by, DateTimeOffset now) =>
+        throw new NotImplementedException();
+
+    public void CancelAction(Guid actionId, string reason, Actor by, DateTimeOffset now) =>
+        throw new NotImplementedException();
+
+    public void Close(string summary, Actor by, DateTimeOffset now) => throw new NotImplementedException();
+
+    public void Reopen(string reason, Actor by, DateTimeOffset now) => throw new NotImplementedException();
 
     private void Record(IncidentEventKind kind, Actor by, DateTimeOffset now, string? detail = null)
     {

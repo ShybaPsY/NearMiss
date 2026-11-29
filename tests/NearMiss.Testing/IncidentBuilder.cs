@@ -71,6 +71,35 @@ public sealed class IncidentBuilder
         return this;
     }
 
+    /// <summary>Adds a corrective action and, when asked, completes or cancels it.</summary>
+    public IncidentBuilder WithAction(
+        ActionStatus status = ActionStatus.Open,
+        string description = "Install a convex mirror at the aisle end",
+        Actor? assignee = null,
+        DateOnly? dueDate = null)
+    {
+        _steps.Add(i =>
+        {
+            var action = i.AddCorrectiveAction(
+                description, assignee ?? People.Worker, dueDate ?? TestClock.Today.AddDays(7), People.Supervisor, TestClock.Now);
+            if (status == ActionStatus.Completed)
+            {
+                i.CompleteAction(action.Id, "Mirror installed and checked", People.Worker, TestClock.Now);
+            }
+            else if (status == ActionStatus.Cancelled)
+            {
+                i.CancelAction(action.Id, "Replaced by a better action", People.Supervisor, TestClock.Now);
+            }
+        });
+        return this;
+    }
+
+    public IncidentBuilder Closed(string summary = "Mirror installed; drivers briefed on the crossing.")
+    {
+        _steps.Add(i => i.Close(summary, People.Supervisor, TestClock.Now));
+        return this;
+    }
+
     public IncidentBuilder Then(Action<Incident> step)
     {
         _steps.Add(step);
