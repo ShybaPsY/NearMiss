@@ -1,5 +1,7 @@
 # NearMiss
 
+[![CI](https://github.com/ShybaPsY/NearMiss/actions/workflows/ci.yml/badge.svg)](https://github.com/ShybaPsY/NearMiss/actions/workflows/ci.yml)
+
 Workplace safety incident tracking: people report incidents and near misses, supervisors investigate them, assign corrective actions and close them once the cause is dealt with.
 
 Built with ASP.NET Core MVC on .NET 10, Entity Framework Core and PostgreSQL, test-first: the domain and application layers have 100% line coverage, the business rules are also written as Gherkin scenarios, and integration tests run the real app against a real PostgreSQL.
