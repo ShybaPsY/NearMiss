@@ -1,0 +1,34 @@
+# Local development: `docker compose up -d db` starts PostgreSQL (host port 5433) for `dotnet run`.
+# `docker compose --profile app up --build` runs the whole app at http://localhost:8080 with demo data.
+services:
+  db:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_DB: nearmiss
+      POSTGRES_USER: nearmiss
+      POSTGRES_PASSWORD: nearmiss
+    ports:
+      - "5433:5432"
+    volumes:
+      - nearmiss-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U nearmiss -d nearmiss"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  web:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      ConnectionStrings__NearMiss: "Host=db;Database=nearmiss;Username=nearmiss;Password=nearmiss"
+      Database__MigrateOnStartup: "true"
+      Demo__Enabled: "true"
+    ports:
+      - "8080:8080"
+    profiles: ["app"]
+
+volumes:
+  nearmiss-data:

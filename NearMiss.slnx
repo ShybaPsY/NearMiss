@@ -1,0 +1,15 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/NearMiss.Application/NearMiss.Application.csproj" />
+    <Project Path="src/NearMiss.Domain/NearMiss.Domain.csproj" />
+    <Project Path="src/NearMiss.Infrastructure/NearMiss.Infrastructure.csproj" />
+    <Project Path="src/NearMiss.Web/NearMiss.Web.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/NearMiss.Application.Tests/NearMiss.Application.Tests.csproj" />
+    <Project Path="tests/NearMiss.Domain.Tests/NearMiss.Domain.Tests.csproj" />
+    <Project Path="tests/NearMiss.IntegrationTests/NearMiss.IntegrationTests.csproj" />
+    <Project Path="tests/NearMiss.Specs/NearMiss.Specs.csproj" />
+    <Project Path="tests/NearMiss.Testing/NearMiss.Testing.csproj" />
+  </Folder>
+</Solution>

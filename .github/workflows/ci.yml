@@ -1,0 +1,60 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    env:
+      DOTNET_NOLOGO: true
+      DOTNET_CLI_TELEMETRY_OPTOUT: true
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: Restore
+        run: |
+          dotnet tool restore
+          dotnet restore
+
+      - name: Check formatting
+        run: dotnet format --verify-no-changes --no-restore
+
+      - name: Build
+        run: dotnet build --no-restore --configuration Release
+
+      # The integration tests start PostgreSQL in Docker (Testcontainers); the runner has Docker.
+      - name: Test
+        run: >
+          dotnet test --no-build --configuration Release
+          --settings coverlet.runsettings
+          --collect "XPlat Code Coverage"
+          --results-directory TestResults
+
+      - name: Coverage report
+        run: >
+          dotnet reportgenerator
+          -reports:"TestResults/**/coverage.cobertura.xml"
+          -targetdir:TestResults/coverage
+          -reporttypes:"Html;MarkdownSummaryGithub;JsonSummary"
+
+      - name: Publish coverage summary
+        run: cat TestResults/coverage/SummaryGithub.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Enforce coverage of the business rules
+        run: build/check-coverage.sh TestResults/coverage/Summary.json
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: coverage-report
+          path: TestResults/coverage
